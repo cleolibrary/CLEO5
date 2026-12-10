@@ -640,7 +640,7 @@ namespace CLEO
 
 #define SUSPEND_COMPAT(...)                                                                                            \
     {                                                                                                                  \
-        if (IsStrictValidation(thread))                                                                                \
+        if (CLEO::IsStrictValidation(thread))                                                                          \
         {                                                                                                              \
             return CLEO::TrySuspendScript(thread, true, __VA_ARGS__);                                                  \
         }                                                                                                              \
@@ -648,21 +648,21 @@ namespace CLEO
 
 #define SUSPEND_INPUT_TYPE(type)                                                                                       \
     SUSPEND_COMPAT(                                                                                                    \
-        "Input argument %s expected to be " type ", got %s", GetParamInfo().c_str(),                                   \
-        CLEO::ToKindStr(_lastParamType, _lastParamArrayType)                                                           \
+        "Input argument %s expected to be " type ", got %s", CLEO::GetParamInfo().c_str(),                             \
+        CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                               \
     );
 
 #define SUSPEND_OUTPUT_TYPE(type)                                                                                      \
     SUSPEND_COMPAT(                                                                                                    \
-        "Output argument %s expected to be " type " variable, got %s", GetParamInfo().c_str(),                         \
-        CLEO::ToKindStr(_lastParamType, _lastParamArrayType)                                                           \
+        "Output argument %s expected to be " type " variable, got %s", CLEO::GetParamInfo().c_str(),                   \
+        CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                               \
     );
 
     // used for validation of pointers received from scripts. First 64kb are for sure reserved by Windows.
     const size_t MinValidAddress = 0x10000;
 
 #define OPCODE_VALIDATE_POINTER(x)                                                                                     \
-    if ((size_t)x <= MinValidAddress)                                                                                  \
+    if ((size_t)x <= CLEO::MinValidAddress)                                                                            \
     {                                                                                                                  \
         SUSPEND("Invalid '0x%X' pointer argument", x);                                                                 \
     }
@@ -672,7 +672,7 @@ namespace CLEO
 // expected (like a brace-less 'if' body).
 //
 // Set command logical result.
-#define OPCODE_CONDITION_RESULT(value) CLEO_SetThreadCondResult(thread, value);
+#define OPCODE_CONDITION_RESULT(value) CLEO::CLEO_SetThreadCondResult(thread, value);
 
     // opcode param handling utils internal
     static SCRIPT_VAR* _paramsArray       = nullptr;
@@ -907,122 +907,122 @@ namespace CLEO
     }
 
 // Ignore X params.
-#define OPCODE_SKIP_PARAMS(_count) CLEO_SkipOpcodeParams(thread, _count)
+#define OPCODE_SKIP_PARAMS(_count) CLEO::CLEO_SkipOpcodeParams(thread, _count)
 // Ignore remaining variable arguments, including varArg terminator.
-#define OPCODE_SKIP_VARARG_PARAMS() CLEO_SkipUnusedVarArgs(thread)
+#define OPCODE_SKIP_VARARG_PARAMS() CLEO::CLEO_SkipUnusedVarArgs(thread)
 
 // Get param type without advancing the script.
 #define OPCODE_PEEK_PARAM_TYPE() thread->PeekDataType()
 // Get count of remaining variable arguments (not including varArg terminator).
-#define OPCODE_PEEK_VARARG_COUNT() CLEO_GetVarArgCount(thread)
+#define OPCODE_PEEK_VARARG_COUNT() CLEO::CLEO_GetVarArgCount(thread)
 
     // reading opcode input params. TODO: add range checks for limited size types?
 
 // Read bool value.
 #define OPCODE_READ_PARAM_BOOL()                                                                                       \
-    _readParam(thread).dwParam != false;                                                                               \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).dwParam != false;                                                                         \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read signed 8-bit integer.
 #define OPCODE_READ_PARAM_INT8()                                                                                       \
-    _readParam(thread).cParam;                                                                                         \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).cParam;                                                                                   \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read unsigned 8-bit integer.
 #define OPCODE_READ_PARAM_UINT8()                                                                                      \
-    _readParam(thread).ucParam;                                                                                        \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).ucParam;                                                                                  \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read signed 16-bit integer.
 #define OPCODE_READ_PARAM_INT16()                                                                                      \
-    _readParam(thread).wParam;                                                                                         \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).wParam;                                                                                   \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read unsigned 16-bit integer.
 #define OPCODE_READ_PARAM_UINT16()                                                                                     \
-    _readParam(thread).usParam;                                                                                        \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).usParam;                                                                                  \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read signed 32-bit integer.
 #define OPCODE_READ_PARAM_INT()                                                                                        \
-    _readParam(thread).nParam;                                                                                         \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).nParam;                                                                                   \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read unsigned 32-bit integer.
 #define OPCODE_READ_PARAM_UINT()                                                                                       \
-    _readParam(thread).dwParam;                                                                                        \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).dwParam;                                                                                  \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer")                                                                                  \
     }
 
 // Read float value.
 #define OPCODE_READ_PARAM_FLOAT()                                                                                      \
-    _readParamFloat(thread).fParam;                                                                                    \
-    if (!_paramWasFloat())                                                                                             \
+    CLEO::_readParamFloat(thread).fParam;                                                                              \
+    if (!CLEO::_paramWasFloat())                                                                                       \
     {                                                                                                                  \
         SUSPEND_COMPAT(                                                                                                \
-            "Input argument %s expected to be float, got %s", GetParamInfo().c_str(),                                  \
-            CLEO::ToKindStr(_lastParamType, _lastParamArrayType)                                                       \
+            "Input argument %s expected to be float, got %s", CLEO::GetParamInfo().c_str(),                            \
+            CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                           \
         );                                                                                                             \
     }
 
 // Get raw data of any simple-type value (practically integers and floats).
 #define OPCODE_READ_PARAM_ANY32()                                                                                      \
-    _readParam(thread);                                                                                                \
-    if (!_paramWasInt() && !_paramWasFloat())                                                                          \
+    CLEO::_readParam(thread);                                                                                          \
+    if (!CLEO::_paramWasInt() && !CLEO::_paramWasFloat())                                                              \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("int or float")                                                                             \
     }
 
 // Reads param and creates const char* variable named 'varName' with pointer to null-terminated string.
 #define OPCODE_READ_PARAM_STRING(_varName)                                                                             \
-    char _buff_##_varName[MAX_STR_LEN + 1];                                                                            \
-    const char*##_varName = _readParamText(thread, _buff_##_varName, MAX_STR_LEN + 1);                                 \
-    if (!_paramWasString())                                                                                            \
+    char _buff_##_varName[CLEO::MAX_STR_LEN + 1];                                                                      \
+    const char*##_varName = CLEO::_readParamText(thread, _buff_##_varName, CLEO::MAX_STR_LEN + 1);                     \
+    if (!CLEO::_paramWasString())                                                                                      \
     {                                                                                                                  \
-        return OpcodeResult::OR_INTERRUPT;                                                                             \
+        return CLEO::OpcodeResult::OR_INTERRUPT;                                                                       \
     }
 
 // Same as above, but text length is clamped to maxLength.
 #define OPCODE_READ_PARAM_STRING_LEN(_varName, _maxLen)                                                                \
     char _buff_##_varName[_maxLen + 1];                                                                                \
-    const char*##_varName = _readParamText(thread, _buff_##_varName, _maxLen + 1);                                     \
+    const char*##_varName = CLEO::_readParamText(thread, _buff_##_varName, _maxLen + 1);                               \
     if (##_varName != nullptr) ##_varName = _buff_##_varName;                                                          \
-    if (!_paramWasString())                                                                                            \
+    if (!CLEO::_paramWasString())                                                                                      \
     {                                                                                                                  \
-        return OpcodeResult::OR_INTERRUPT;                                                                             \
+        return CLEO::OpcodeResult::OR_INTERRUPT;                                                                       \
     }
 
 // Reads "format" string argument, then all var-args. Creates variable named 'varName' containing formatted
 // text. Creates 'varNameOk' variable with pointer to the text, or nullptr if user provided invalid arguments.
 #define OPCODE_READ_PARAM_STRING_FORMATTED(_varName)                                                                   \
-    char _buff_format_##_varName[MAX_STR_LEN + 1];                                                                     \
-    const char* _format_##_varName = _readParamText(thread, _buff_format_##_varName, MAX_STR_LEN + 1);                 \
-    if (!_paramWasString())                                                                                            \
+    char _buff_format_##_varName[CLEO::MAX_STR_LEN + 1];                                                               \
+    const char* _format_##_varName = CLEO::_readParamText(thread, _buff_format_##_varName, CLEO::MAX_STR_LEN + 1);     \
+    if (!CLEO::_paramWasString())                                                                                      \
     {                                                                                                                  \
-        return OpcodeResult::OR_INTERRUPT;                                                                             \
+        return CLEO::OpcodeResult::OR_INTERRUPT;                                                                       \
     }                                                                                                                  \
-    char _varName[2 * MAX_STR_LEN + 1];                                                                                \
-    char* _varName##Ok = CLEO_ReadParamsFormatted(thread, _buff_format_##_varName, _varName, sizeof(_varName));        \
+    char _varName[2 * CLEO::MAX_STR_LEN + 1];                                                                          \
+    char* _varName##Ok = CLEO::CLEO_ReadParamsFormatted(thread, _buff_format_##_varName, _varName, sizeof(_varName));  \
     if (_varName##Ok == nullptr)                                                                                       \
     {                                                                                                                  \
         SUSPEND("Invalid formatted string");                                                                           \
@@ -1032,8 +1032,8 @@ namespace CLEO
 // formatted text. Creates 'varNameOk' variable with pointer to the text, or nullptr if user provided invalid
 // arguments.
 #define OPCODE_READ_PARAMS_FORMATTED(_format, _varName)                                                                \
-    char _varName[2 * MAX_STR_LEN + 1];                                                                                \
-    char* _varName##Ok = CLEO_ReadParamsFormatted(thread, _format, _varName, sizeof(_varName));                        \
+    char _varName[2 * CLEO::MAX_STR_LEN + 1];                                                                          \
+    char* _varName##Ok = CLEO::CLEO_ReadParamsFormatted(thread, _format, _varName, sizeof(_varName));                  \
     if (_varName##Ok == nullptr)                                                                                       \
     {                                                                                                                  \
         SUSPEND("Invalid formatted string");                                                                           \
@@ -1043,129 +1043,133 @@ namespace CLEO
 // filepath.
 #define OPCODE_READ_PARAM_FILEPATH(_varName)                                                                           \
     char _buff_##_varName[512];                                                                                        \
-    const char*##_varName = _readParamText(thread, _buff_##_varName, 512);                                             \
+    const char*##_varName = CLEO::_readParamText(thread, _buff_##_varName, 512);                                       \
     if (##_varName != nullptr) ##_varName = _buff_##_varName;                                                          \
-    if (_paramWasString())                                                                                             \
-        CLEO_ResolvePath(thread, _buff_##_varName, 512);                                                               \
+    if (CLEO::_paramWasString())                                                                                       \
+        CLEO::CLEO_ResolvePath(thread, _buff_##_varName, 512);                                                         \
     else                                                                                                               \
-        return OpcodeResult::OR_INTERRUPT;                                                                             \
-    if (!FilepathIsSafe(thread, ##_varName))                                                                           \
+        return CLEO::OpcodeResult::OR_INTERRUPT;                                                                       \
+    if (!CLEO::FilepathIsSafe(thread, ##_varName))                                                                     \
     {                                                                                                                  \
         SUSPEND("Forbidden file path '%s' outside game directories", ##_varName);                                      \
     }
 
 // Read and validate memory address argument.
 #define OPCODE_READ_PARAM_PTR()                                                                                        \
-    _readParam(thread).pParam;                                                                                         \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).pParam;                                                                                   \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer");                                                                                 \
     }                                                                                                                  \
-    else if (_paramsArray[0].dwParam <= MinValidAddress)                                                               \
+    else if (CLEO::_paramsArray[0].dwParam <= CLEO::MinValidAddress)                                                   \
     {                                                                                                                  \
-        SUSPEND("Invalid pointer '0x%X' input argument %s", _paramsArray[0].dwParam, GetParamInfo().c_str());          \
+        SUSPEND(                                                                                                       \
+            "Invalid pointer '0x%X' input argument %s", CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str()    \
+        );                                                                                                             \
     }
 
 // Read and validate player id.
 #define OPCODE_READ_PARAM_PLAYER_ID()                                                                                  \
-    _readParam(thread).dwParam;                                                                                        \
-    if (!_paramWasInt())                                                                                               \
+    CLEO::_readParam(thread).dwParam;                                                                                  \
+    if (!CLEO::_paramWasInt())                                                                                         \
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer");                                                                                 \
     }                                                                                                                  \
-    else if (!IsPlayerIdValid(_paramsArray[0].dwParam))                                                                \
+    else if (!CLEO::IsPlayerIdValid(CLEO::_paramsArray[0].dwParam))                                                    \
     {                                                                                                                  \
-        SUSPEND("Invalid player id '0x%X' input argument %s", _paramsArray[0].dwParam, GetParamInfo().c_str());        \
+        SUSPEND(                                                                                                       \
+            "Invalid player id '0x%X' input argument %s", CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str()  \
+        );                                                                                                             \
     }
 
 // For opcodes with mixed params order, where 'store_to' occurs before input arguments.
 //
 // Get pointer to simple-type variable param to write result later.
 #define OPCODE_READ_PARAM_OUTPUT_VAR_ANY32()                                                                           \
-    _readParamVariable(thread);                                                                                        \
-    if (!_paramWasVariable()) SUSPEND_OUTPUT_TYPE("int or float")
+    CLEO::_readParamVariable(thread);                                                                                  \
+    if (!CLEO::_paramWasVariable()) SUSPEND_OUTPUT_TYPE("int or float")
 
 // Get pointer to integer variable param to write result later.
 #define OPCODE_READ_PARAM_OUTPUT_VAR_INT()                                                                             \
-    (int*)_readParamVariable(thread);                                                                                  \
-    if (!_paramWasVariable()) SUSPEND_OUTPUT_TYPE("int")                                                               \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    (int*)CLEO::_readParamVariable(thread);                                                                            \
+    if (!CLEO::_paramWasVariable()) SUSPEND_OUTPUT_TYPE("int")                                                         \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Get pointer to float variable param to write result later.
 #define OPCODE_READ_PARAM_OUTPUT_VAR_FLOAT()                                                                           \
-    (float*)_readParamVariable(thread);                                                                                \
-    if (!_paramWasVariable()) SUSPEND_OUTPUT_TYPE("float")                                                             \
-    if (!_paramWasFloat(true))                                                                                         \
+    (float*)CLEO::_readParamVariable(thread);                                                                          \
+    if (!CLEO::_paramWasVariable()) SUSPEND_OUTPUT_TYPE("float")                                                       \
+    if (!CLEO::_paramWasFloat(true))                                                                                   \
     {                                                                                                                  \
         SUSPEND_COMPAT(                                                                                                \
-            "Output argument %s expected to be variable float, got %s", GetParamInfo().c_str(),                        \
-            CLEO::ToKindStr(_lastParamType, _lastParamArrayType)                                                       \
+            "Output argument %s expected to be variable float, got %s", CLEO::GetParamInfo().c_str(),                  \
+            CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                           \
         );                                                                                                             \
     }
 
 // Returns instance of StringParamBufferInfo used to write string param later.
 #define OPCODE_READ_PARAM_OUTPUT_VAR_STRING()                                                                          \
-    _readParamStringInfo(thread);                                                                                      \
-    if (!_paramWasString(true)) SUSPEND_OUTPUT_TYPE("string")
+    CLEO::_readParamStringInfo(thread);                                                                                \
+    if (!CLEO::_paramWasString(true)) SUSPEND_OUTPUT_TYPE("string")
 
 // Writing opcode output/result data.
 //
 // Write bool value.
 #define OPCODE_WRITE_PARAM_BOOL(_value)                                                                                \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write signed 8-bit integer.
 #define OPCODE_WRITE_PARAM_INT8(_value)                                                                                \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write unsigned 8-bit integer.
 #define OPCODE_WRITE_PARAM_UINT8(_value)                                                                               \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write signed 16-bit integer.
 #define OPCODE_WRITE_PARAM_INT16(_value)                                                                               \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write unsigned 16-bit integer.
 #define OPCODE_WRITE_PARAM_UINT16(_value)                                                                              \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write signed 32-bit integer.
 #define OPCODE_WRITE_PARAM_INT(_value)                                                                                 \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write unsigned 32-bit integer.
 #define OPCODE_WRITE_PARAM_UINT(_value)                                                                                \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 // Write raw data into simple-type variable (practically integers and floats).
 #define OPCODE_WRITE_PARAM_ANY32(_value)                                                                               \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasInt(true) && !_paramWasFloat(true)) SUSPEND_OUTPUT_TYPE("int or float")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasInt(true) && !CLEO::_paramWasFloat(true)) SUSPEND_OUTPUT_TYPE("int or float")
 
 // Write float value.
 #define OPCODE_WRITE_PARAM_FLOAT(_value)                                                                               \
-    _writeParam(thread, _value);                                                                                       \
-    if (!_paramWasFloat(true)) SUSPEND_OUTPUT_TYPE("float")
+    CLEO::_writeParam(thread, _value);                                                                                 \
+    if (!CLEO::_paramWasFloat(true)) SUSPEND_OUTPUT_TYPE("float")
 
 // Write string value.
 #define OPCODE_WRITE_PARAM_STRING(_value)                                                                              \
-    if (!_writeParamText(thread, _value)) return OpcodeResult::OR_INTERRUPT;
+    if (!CLEO::_writeParamText(thread, _value)) return CLEO::OpcodeResult::OR_INTERRUPT;
 
 // Write param using info object received from OPCODE_READ_PARAM_OUTPUT_VAR_STRING.
 #define OPCODE_WRITE_PARAM_VAR_STRING(_info, _value)                                                                   \
-    if (!_writeParamText(thread, _info, _value)) return OpcodeResult::OR_INTERRUPT;
+    if (!CLEO::_writeParamText(thread, _info, _value)) return CLEO::OpcodeResult::OR_INTERRUPT;
 
 // Write memory address.
 #define OPCODE_WRITE_PARAM_PTR(_value)                                                                                 \
-    _writeParamPtr(thread, (void*)_value);                                                                             \
-    if (!_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
+    CLEO::_writeParamPtr(thread, (void*)_value);                                                                       \
+    if (!CLEO::_paramWasInt(true)) SUSPEND_OUTPUT_TYPE("int")
 
 } // namespace CLEO
