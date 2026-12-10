@@ -6,13 +6,11 @@
 
 #pragma once
 #include "CLEO.h"
-#include "shellapi.h" // game window minimize/maximize support
 #include <algorithm>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
-#include <wtypes.h>
 
 namespace CLEO
 {
@@ -272,8 +270,13 @@ namespace CLEO
         return std::move(info);
     }
 
-    // Normalize filepath, collapse all parent directory references, trim path separators at front and back.
-    // Input should be path without expandable %variables%
+    // Normalize a file path:
+    // - convert '/' separators to '\\'
+    // - preserve the UNC prefix (`\\Server\share`)
+    // - remove doubled separators
+    // - collapse parent directory references (`dir\..\`, `dir\..`)
+    // - trim path separators at the front and back
+    // - keep `%VAR%` text as is: CLEO never expands environment variables (CLEO 4 parity)
     static void FilepathNormalize(std::string& path)
     {
         if (path.empty()) return;
@@ -371,7 +374,6 @@ namespace CLEO
     static bool FilepathIsSafe(CLEO::CRunningScript* thread, const char* path)
     {
         if (path == nullptr) return false;                       // reject null path
-        if (strchr(path, '%') != nullptr) return false;          // reject expandable variables
         if (StringStartsWith(path, "\\\\", false)) return false; // reject UNC and device paths
 
         std::string resolved;
@@ -450,12 +452,12 @@ namespace CLEO
         return len == 1 && value[0] == '1';
     }
 
-    static void ShowError(const char* format, ...)
+    // Log and display an error message
+    static void ShowError(const char* msg)
     {
-        va_list args;
-        va_start(args, format);
-        auto msg = TraceVArg(CLEO::eLogLevel::Error, format, args);
-        va_end(args);
+        if (msg == nullptr) return;
+
+        CLEO_Log(CLEO::eLogLevel::Error, msg);
 
         if (AreErrorDialogsSuppressed()) return; // log file only
 
@@ -521,10 +523,11 @@ namespace CLEO
 
         if (ver < CLEO_VERSION)
         {
-            ShowError(
+            auto msg = StringPrintf(
                 "%s.cleo plugin requires CLEO.asi version %s or later! \nCurrent version is %s", TARGET_NAME,
                 CLEO_VERSION_STR, CLEO_GetVersionStr()
             );
+            ShowError(msg.c_str());
             return false;
         }
 
@@ -624,9 +627,9 @@ namespace CLEO
         CLEO::Trace(script, CLEO::eLogLevel::Error, format, __VA_ARGS__);                                              \
     }
 // Log to file and show message box (could be suppressed).
-#define SHOW_ERROR(a, ...)                                                                                             \
+#define SHOW_ERROR(...)                                                                                                \
     {                                                                                                                  \
-        CLEO::ShowError(a, __VA_ARGS__);                                                                               \
+        CLEO::ShowError(CLEO::StringPrintf(__VA_ARGS__).c_str());                                                      \
     }
 
 #define SUSPEND(...)                                                                                                   \

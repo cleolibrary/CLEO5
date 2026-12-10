@@ -5,6 +5,9 @@ script_name "0AAB"
 test("0AAB (does_file_exist)", tests)
 terminate_this_custom_script
 
+const Test_Pct_Dir  = "cleo\0AAB 100% test_x7k2q9"
+const Test_Pct_File = "cleo\0AAB 100% test_x7k2q9\test_file.ini"
+
 function tests
 
     it("should fail on a non-existing file", test1)
@@ -13,6 +16,7 @@ function tests
     it_cs4("should handle .\ prefix", test3_cs4)
     it("should fail on paths outside of game or user directory", test4)
     it("should allow virtual prefixes game or user directory", test5)
+    it("should allow '%' in paths", test6)
     return
 
     function test1
@@ -47,7 +51,6 @@ function tests
         assert_suspend(@suspend3)
         assert_suspend(@suspend4)
         assert_suspend(@suspend5)
-        assert_suspend(@suspend6)
         assert_suspend(@suspend7)
         assert_suspend(@suspend8)
         assert_suspend(@suspend9)        
@@ -67,6 +70,28 @@ function tests
         does_file_exist {path} "user:\gta_sa.set"
         assert_result_true()
     
+    end
+
+    function test6
+        // '%' is allowed, environment variables are never expanded (CLEO 4 parity)
+        create_directory {path} Test_Pct_Dir
+        assert_result_true() // fails if the folder already existed
+
+        write_int_to_ini_file {value} 42 {path} Test_Pct_File {section} "test" {key} "test"
+        assert_result_true()
+
+        does_file_exist {path} Test_Pct_File // tested opcode
+        assert_result_true()
+
+        does_file_exist {path} "cleo\0AAB 100% test_x7k2q9\not_a_file.txt" // tested opcode
+        assert_result_false()
+
+        // this is a plain relative path, not the Windows directory
+        does_file_exist {path} "%WINDIR%\System32\cmd.exe" // tested opcode
+        assert_result_false()
+
+        delete_directory {path} Test_Pct_Dir {recursive} true
+        assert_result_true()
     end
 end
 
@@ -89,10 +114,6 @@ does_file_exist "cleo\..\..\test.txt"
 // relative path with embedded parent references (forward slashes)
 :suspend5
 does_file_exist "cleo/../../test.txt"
-
-// path with expandable environment variables
-:suspend6
-does_file_exist "%WINDIR%\System32\cmd.exe"
 
 // virtual path escaping via parent reference
 :suspend7
