@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "CleoBase.h"
 #include "CConfigManager.h"
+#include "ScmFunction.h"
 
 namespace CLEO
 {
@@ -813,8 +814,18 @@ namespace CLEO
         }
     }
 
+    static void ReleaseScmFunctions(CRunningScript* script)
+    {
+        // delete CLEO function call entries still owned by the script
+        const auto scmFunctionId = script->GetScmFunction();
+        script->SetScmFunction(0);
+        ScmFunction::Release(scmFunctionId);
+    }
+
     void CScriptEngine::RemoveScript(CRunningScript* script)
     {
+        ReleaseScmFunctions(script);
+
         if (script->IsMission()) CTheScripts::bAlreadyRunningAMissionScript = false;
 
         if (script->IsCustom())
@@ -873,6 +884,9 @@ namespace CLEO
 
         TRACE("Unregistering custom %s named '%s'", cs->IsMission() ? "mission" : "script", cs->GetName().c_str());
         ScriptsWaitingForDelete.insert(cs);
+
+        // child scripts removed together with their parent also release their CLEO function call entries
+        ReleaseScmFunctions(cs);
     }
 
     void CScriptEngine::DeleteWaitingScripts()
