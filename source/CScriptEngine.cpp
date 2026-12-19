@@ -894,6 +894,33 @@ namespace CLEO
 
     void CScriptEngine::RemoveScript(CRunningScript* script)
     {
+        // reject unknown pointers before any dereference; suspended scripts stay valid and
+        // terminable (already terminated / pending-delete ones are no-ops below)
+        if (script == nullptr || !IsValidScriptPtr(script))
+        {
+            TRACE("RemoveScript: ignoring invalid script pointer 0x%08X", script);
+            return;
+        }
+
+        // termination must be idempotent: a custom script stays a valid pointer while waiting for
+        // DeleteWaitingScripts, and a terminated native script remains in pIdleScripts
+        if (ScriptsWaitingForDelete.find((CCustomScript*)script) != ScriptsWaitingForDelete.end())
+        {
+            TRACE(
+                "Script '%s' (0x%08X) is already pending deletion", ((CCustomScript*)script)->GetName().c_str(), script
+            );
+            return;
+        }
+
+        for (auto idle = (CRunningScript*)CTheScripts::pIdleScripts; idle != nullptr; idle = idle->GetNext())
+        {
+            if (idle == script)
+            {
+                TRACE("Script '%s' (0x%08X) is already terminated", script->GetName().c_str(), script);
+                return;
+            }
+        }
+
         ReleaseScmFunctions(script);
 
         if (script->IsMission()) CTheScripts::bAlreadyRunningAMissionScript = false;
