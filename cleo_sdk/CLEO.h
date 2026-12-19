@@ -493,7 +493,7 @@ namespace CLEO
         DWORD WINAPI CLEO_GetCleoCallStackSize(CRunningScript* thread); // get length of current cleo_call chain
         void WINAPI CLEO_SetThreadCondResult(CRunningScript* thread, BOOL result);
         void WINAPI CLEO_ThreadJumpAtLabelPtr(CRunningScript* thread, int offset);
-        void WINAPI CLEO_TerminateScript(CRunningScript* thread); // no-op if pointer is not a valid script
+        void WINAPI CLEO_TerminateScript(CRunningScript* thread);
 
         // peek parameter data type. Returns int for legacy reason, should be eDataType.
         int WINAPI CLEO_GetOperandType(const CRunningScript* thread);

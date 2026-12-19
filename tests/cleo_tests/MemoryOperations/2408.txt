@@ -10,8 +10,9 @@ function tests
     it("should terminate a suspended script", test2)
     it("should ignore a second termination of a custom script in the same frame", test3)
     it("should ignore terminating an already terminated native script", test4)
-    it("should ignore an invalid script pointer", test5)
-    it("should ignore terminating an already deleted custom script", test6)
+    it("should treat a null script pointer as a no-op", test5_null)
+    it("should reject an invalid script pointer", test6_invalid)
+    it("should reject an already deleted custom script pointer", test7_deleted)
     return
 
     function test1
@@ -128,23 +129,28 @@ function tests
         assert_result_true()
     end
 
-    function test5
-        int garbage = 0xDEADBEEF
+    function test5_null
         int script = get_this_script_struct
-        int lineCounter = CreateLineCounter("RemoveScript: ignoring invalid script pointer 0xDEADBEEF")
-
-        terminate_script {address} garbage
-        assert_line_added(lineCounter)
+        terminate_script {address} 0
 
         // the calling script is still intact and running
         CLEO_IsScriptRunning(script)
         assert_result_true()
     end
 
-    function test6
+    function test6_invalid
+        if is_strict_validation_enabled()
+        then
+            assert_suspend_msg(@suspend_invalid_pointer, "Invalid '0xDEADBEEF' script pointer param")
+        else
+            int garbage = 0xDEADBEEF
+            terminate_script {address} garbage
+            assert(true)
+        end
+    end
+
+    function test7_deleted
         int child = 0
-        int msg = 0
-        int lineCounter = 0
 
         if child = CreateCustomScriptFromLabel(@idle_loop)
         then
@@ -153,21 +159,54 @@ function tests
             terminate_script {address} child
             wait {time} 0 // DeleteWaitingScripts frees the child now
 
-            msg = allocate_memory 128
-            string_format {result} msg {format} "RemoveScript: ignoring invalid script pointer 0x%08X" {args} child
-            lineCounter = CreateLineCounter(msg)
-            free_memory {address} msg
-
-            terminate_script {address} child // stale pointer: reject without dereferencing
-            assert_line_added(lineCounter)
-
             CLEO_IsValidScriptPtr(child)
             assert_result_false()
+
+            int ptr = get_label_pointer @deleted_script_ptr
+            write_memory_with_offset {address} ptr {offset} 0 {size} 4 {value} child
+
+            if is_strict_validation_enabled()
+            then
+                int msg = allocate_memory 128
+                string_format {result} msg {format} "Invalid '0x%X' script pointer param" {args} child
+                int lineCounter = CreateLineCounter(msg)
+                free_memory {address} msg
+
+                assert_suspend(@suspend_deleted_script)
+                assert_line_added(lineCounter)
+            else
+                terminate_script {address} child // ignored when validation is off
+                assert(true)
+            end
         else
             assert(false)
         end
     end
+
+    function is_strict_validation_enabled(): int
+        if _cleo_tester_read_var(VAR_COMPAT) < CLEO5_COMPAT
+        then
+            return 0
+        end
+
+        int strict = read_int_from_ini_file {path} "cleo:\.cleo_config.ini" {section} "Plugins" {key} "StrictValidation"
+        return strict <> 0
+    end
 end
+
+:suspend_invalid_pointer
+int 0@
+0@ = 0xDEADBEEF
+terminate_script {address} 0@
+assert(false) // unreachable
+
+:suspend_deleted_script
+int 0@
+int 1@
+1@ = get_label_pointer @deleted_script_ptr
+0@ = read_memory_with_offset {address} 1@ {offset} 0 {size} 4
+terminate_script {address} 0@
+terminate_this_custom_script
 
 :suspend_here
 int 0@
@@ -181,3 +220,8 @@ jump @idle_loop
 
 :native_idle
 terminate_this_script
+
+:deleted_script_ptr
+hex
+    00(4)
+end
