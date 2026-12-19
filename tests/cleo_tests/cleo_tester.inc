@@ -219,8 +219,8 @@ hex
     00(256)
 end
 
-{$INCLUDE_ONCE cleo_exports.inc}
-{$INCLUDE_ONCE cleo_log.inc}
-{$INCLUDE_ONCE cleo_asserts.inc}
+{$INCLUDE_ONCE _exports.inc}
+{$INCLUDE_ONCE _logs.inc}
+{$INCLUDE_ONCE _asserts.inc}
 
 :_cleo_tester_skip_fns
