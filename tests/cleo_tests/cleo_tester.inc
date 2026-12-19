@@ -5,6 +5,7 @@ const VAR_AFTER_EACH = 2
 const VAR_SPEC = 3
 const VAR_ASSERT_INDEX = 4
 const VAR_COMPAT = 5
+const VAR_SAVED_STRICT = 6
 
 const CLEO5_COMPAT = 0x05000000
 const CLEO4_COMPAT = 0x04040000
@@ -29,24 +30,39 @@ function test(suite_name: string, callback: int)
 end
 
 /// registers new unit test in a test suite
+/// runs in CS5 (non-strict and strict validation) and CS4 compat modes
 /// use assert_*(...) to validate result
 function it(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, DEFAULT_COMPAT)
-    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT)
+    _run_with_compat_mode(spec_name, callback, DEFAULT_COMPAT, 0)
+    _run_with_compat_mode(spec_name, callback, DEFAULT_COMPAT, 1)
+    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT, 0)
     _increment_test_index()
 end
 
 /// registers new unit test in a test suite - runs in CS4 mode
 /// use assert_*(...) to validate result
 function it_cs4(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT)
+    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT, 0)
     _increment_test_index()
 end
 
-/// registers new unit test in a test suite - runs in CLEO5 mode
+/// registers new unit test in a test suite - runs in CLEO5 mode under both validation modes
 /// use assert_*(...) to validate result
 function it_cs5(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT)
+    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 0)
+    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 1)
+    _increment_test_index()
+end
+
+/// CS5 spec with known strict-validation differences: runs only with StrictValidation = 1
+function it_cs5_strict(spec_name: string, callback: int)
+    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 1)
+    _increment_test_index()
+end
+
+/// CS5 spec with known strict-validation differences: runs only with StrictValidation = 0
+function it_cs5_nonstrict(spec_name: string, callback: int)
+    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 0)
     _increment_test_index()
 end
 
@@ -65,6 +81,14 @@ end
 
 /// skips unit test in a test suite
 function xit_cs5(spec_name: string, callback: int)
+    xit(spec_name, callback)
+end
+
+function xit_cs5_strict(spec_name: string, callback: int)
+    xit(spec_name, callback)
+end
+
+function xit_cs5_nonstrict(spec_name: string, callback: int)
     xit(spec_name, callback)
 end
 
@@ -111,9 +135,32 @@ function _cleo_tester_write_var(index: int, value: int)
     write_memory_with_offset {address} buf {offset} index {size} 4 {value} value
 end
 
+/// Saves the current StrictValidation value, then enables or disables it for the current spec.
+/// The saved value is restored automatically after the spec (see _cleo_tester_restore_strict).
+function _set_strict_mode(enabled: int)
+    int saved = CLEO_GetConfigInt("StrictValidation", 2)
+    _cleo_tester_write_var(VAR_SAVED_STRICT, saved)
+
+    int value = 0
+    if enabled <> 0
+    then
+        value = 1
+    end
+    CLEO_SetConfigInt("StrictValidation", value)
+end
+
+function _cleo_tester_restore_strict()
+    int saved = _cleo_tester_read_var(VAR_SAVED_STRICT)
+    int current = CLEO_GetConfigInt("StrictValidation", 2)
+    if current <> saved
+    then
+        CLEO_SetConfigInt("StrictValidation", saved)
+    end
+end
+
 /// registers new unit test in a test suite
 /// use assert_*(...) to validate result
-function _run_with_compat_mode(spec_name: string, callback: int, compat: int)
+function _run_with_compat_mode(spec_name: string, callback: int, compat: int, strict: int)
     int index = _cleo_tester_read_var(VAR_TEST_INDEX)
     _cleo_tester_write_var(VAR_COMPAT, compat)
 
@@ -123,7 +170,12 @@ function _run_with_compat_mode(spec_name: string, callback: int, compat: int)
 
     if compat == DEFAULT_COMPAT
     then
-        trace "~s~Test #%d %s" index spec_name
+        if strict <> 0
+        then
+            trace "~s~Test #%d %s - STRICT VALIDATION" index spec_name
+        else
+            trace "~s~Test #%d %s" index spec_name
+        end
     else
         trace "~s~Test #%d %s - COMPAT MODE %p" index spec_name compat
     end
@@ -132,8 +184,9 @@ function _run_with_compat_mode(spec_name: string, callback: int, compat: int)
     _cleo_tester_write_var(VAR_SPEC, callback)
     _cleo_tester_write_var(VAR_ASSERT_INDEX, 0)
 
-    _cleo_log_free_counter() // clear any leftovers
+    _set_strict_mode(strict)
     run_spec()
+    _cleo_tester_restore_strict()
     _cleo_log_free_counter() // auto-free counters created by this spec
 
     //trace "~g~~h~~h~Test #%d PASSED" index
@@ -208,7 +261,7 @@ return
 
 :_cleo_tester_shared_vars
 hex
-    00(24) // 6 variables
+    00(28) // 7 variables
 end
 :_cleo_tester_test_name
 hex

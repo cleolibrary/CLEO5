@@ -78,4 +78,29 @@ function CLEO_IsScriptRunning(script: int): logical
     function IsScriptRunning<stdcall>(script: int): int
 end
 
+/// Reads an int value from the [Plugins] section of cleo\.cleo_config.ini
+function CLEO_GetConfigInt(key: string, defaultValue: int): int
+    int result = defaultValue
+    if GetConfigInt fn = FindCleoExport("_CLEO_GetConfigInt@8")
+    then
+        result = fn(key, defaultValue)
+    end
+    return result
+
+    function GetConfigInt<stdcall>(key: string, defaultValue: int): int
+end
+
+/// Writes an int value to the [Plugins] section of cleo\.cleo_config.ini (updates the cache too)
+function CLEO_SetConfigInt(key: string, value: int): logical
+    int result = 0
+    if SetConfigInt fn = FindCleoExport("_CLEO_SetConfigInt@8")
+    then
+        result = fn(key, value)
+    end
+    result &= 0xFF
+    return result <> 0
+
+    function SetConfigInt<stdcall>(key: string, value: int): int
+end
+
 :_cleo_exports_skip_fns

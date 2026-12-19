@@ -341,6 +341,7 @@ function assert_line_not_added(watcher: int)
 end
 
 function _cleo_tester_fail
+    _cleo_tester_restore_strict()
     int test_index = _cleo_tester_read_var(VAR_TEST_INDEX)
     int test_name = get_label_pointer @_cleo_tester_spec_name
     int assert_index = _cleo_tester_read_var(VAR_ASSERT_INDEX)

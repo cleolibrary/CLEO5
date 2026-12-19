@@ -11,8 +11,12 @@ function tests
     it("should ignore a second termination of a custom script in the same frame", test3)
     it("should ignore terminating an already terminated native script", test4)
     it("should treat a null script pointer as a no-op", test5_null)
-    it("should reject an invalid script pointer", test6_invalid)
-    it("should reject an already deleted custom script pointer", test7_deleted)
+    it_cs5_strict("should suspend on an invalid script pointer in strict mode", test6_invalid)
+    it_cs5_nonstrict("should ignore an invalid script pointer in non-strict mode", test6_invalid_ignored)
+    it_cs4("should ignore an invalid script pointer in CS4 compat mode", test6_invalid_ignored)
+    it_cs5_strict("should suspend on an already deleted custom script pointer in strict mode", test7_deleted)
+    it_cs5_nonstrict("should ignore an already deleted custom script pointer in non-strict mode", test7_deleted_ignored)
+    it_cs4("should ignore an already deleted custom script pointer in CS4 compat mode", test7_deleted_ignored)
     return
 
     function test1
@@ -139,58 +143,82 @@ function tests
     end
 
     function test6_invalid
-        if is_strict_validation_enabled()
-        then
-            assert_suspend_msg(@suspend_invalid_pointer, "Invalid '0xDEADBEEF' script pointer param")
-        else
-            int garbage = 0xDEADBEEF
-            terminate_script {address} garbage
-            assert(true)
-        end
+        assert_suspend_msg(@suspend_invalid_pointer, "Invalid '0xDEADBEEF' script pointer param")
+    end
+
+    function test6_invalid_ignored
+        int garbage = 0xDEADBEEF
+        terminate_script {address} garbage
+        assert(true)
     end
 
     function test7_deleted
+        int signalPtr = get_label_pointer @deleted_script_signal
+        write_memory_with_offset {address} signalPtr {offset} 0 {size} 4 {value} 0}
+        int ptr = get_label_pointer @deleted_script_ptr
+        write_memory_with_offset {address} ptr {offset} 0 {size} 4 {value} 0}
+
+        int driver = 0
         int child = 0
 
-        if child = CreateCustomScriptFromLabel(@idle_loop)
+        // start the driver before the victim so its script struct cannot reuse the freed victim slot
+        if driver = CreateCustomScriptFromLabel(@suspend_deleted_script)
         then
-            wait {time} 0 // let the child start
-
-            terminate_script {address} child
-            wait {time} 0 // DeleteWaitingScripts frees the child now
-
-            CLEO_IsValidScriptPtr(child)
-            assert_result_false()
-
-            int ptr = get_label_pointer @deleted_script_ptr
-            write_memory_with_offset {address} ptr {offset} 0 {size} 4 {value} child
-
-            if is_strict_validation_enabled()
+            if child = CreateCustomScriptFromLabel(@idle_loop)
             then
+                wait {time} 0 // let both children start
+                terminate_script {address} child
+                wait {time} 0 // DeleteWaitingScripts frees the victim now
+
+                CLEO_IsValidScriptPtr(child)
+                assert_result_false()
+
                 int msg = allocate_memory 128
                 string_format {result} msg {format} "Invalid '0x%X' script pointer param" {args} child
                 int lineCounter = CreateLineCounter(msg)
                 free_memory {address} msg
 
-                assert_suspend(@suspend_deleted_script)
+                write_memory_with_offset {address} ptr {offset} 0 {size} 4 {value} child
+                write_memory_with_offset {address} signalPtr {offset} 0 {size} 4 {value} 1}
+
+                wait {time} 0
+                wait {time} 0
+                wait {time} 0
+
+                CLEO_IsValidScriptPtr(driver)
+                assert_result_true()
+                CLEO_IsScriptRunning(driver)
+                assert_result_false()
                 assert_line_added(lineCounter)
+
+                terminate_script {address} driver
+                wait {time} 0
+                CLEO_IsValidScriptPtr(driver)
+                assert_result_false()
             else
-                terminate_script {address} child // ignored when validation is off
-                assert(true)
+                assert(false)
             end
         else
             assert(false)
         end
     end
 
-    function is_strict_validation_enabled(): int
-        if _cleo_tester_read_var(VAR_COMPAT) < CLEO5_COMPAT
+    function test7_deleted_ignored
+        int child = 0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
         then
-            return 0
-        end
+            wait {time} 0 // let the child start
+            terminate_script {address} child
+            wait {time} 0 // DeleteWaitingScripts frees the child now
 
-        int strict = read_int_from_ini_file {path} "cleo:\.cleo_config.ini" {section} "Plugins" {key} "StrictValidation"
-        return strict <> 0
+            CLEO_IsValidScriptPtr(child)
+            assert_result_false()
+
+            terminate_script {address} child // stale pointer is ignored in legacy compat mode
+            assert(true)
+        else
+            assert(false)
+        end
     end
 end
 
@@ -203,6 +231,16 @@ assert(false) // unreachable
 :suspend_deleted_script
 int 0@
 int 1@
+int 2@
+2@ = get_label_pointer @deleted_script_signal
+:wait_signal
+wait {time} 0
+1@ = read_memory_with_offset {address} 2@ {offset} 0 {size} 4
+if
+    1@ == 0
+then
+    jump @wait_signal
+end
 1@ = get_label_pointer @deleted_script_ptr
 0@ = read_memory_with_offset {address} 1@ {offset} 0 {size} 4
 terminate_script {address} 0@
@@ -222,6 +260,11 @@ jump @idle_loop
 terminate_this_script
 
 :deleted_script_ptr
+hex
+    00(4)
+end
+
+:deleted_script_signal
 hex
     00(4)
 end
