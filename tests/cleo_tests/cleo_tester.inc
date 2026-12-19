@@ -33,36 +33,36 @@ end
 /// runs in CS5 (non-strict and strict validation) and CS4 compat modes
 /// use assert_*(...) to validate result
 function it(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, DEFAULT_COMPAT, 0)
-    _run_with_compat_mode(spec_name, callback, DEFAULT_COMPAT, 1)
-    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT, 0)
+    _run_spec_with_flags(spec_name, callback, DEFAULT_COMPAT, /* STRICT */ FALSE)
+    _run_spec_with_flags(spec_name, callback, DEFAULT_COMPAT, /* STRICT */ TRUE)
+    _run_spec_with_flags(spec_name, callback, CLEO4_COMPAT, /* STRICT */ FALSE)
     _increment_test_index()
 end
 
 /// registers new unit test in a test suite - runs in CS4 mode
 /// use assert_*(...) to validate result
 function it_cs4(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO4_COMPAT, 0)
+    _run_spec_with_flags(spec_name, callback, CLEO4_COMPAT, /* STRICT */ FALSE)
     _increment_test_index()
 end
 
 /// registers new unit test in a test suite - runs in CLEO5 mode under both validation modes
 /// use assert_*(...) to validate result
 function it_cs5(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 0)
-    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 1)
+    _run_spec_with_flags(spec_name, callback, CLEO5_COMPAT, /* STRICT */ FALSE)
+    _run_spec_with_flags(spec_name, callback, CLEO5_COMPAT, /* STRICT */ TRUE)
     _increment_test_index()
 end
 
 /// CS5 spec with known strict-validation differences: runs only with StrictValidation = 1
 function it_cs5_strict(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 1)
+    _run_spec_with_flags(spec_name, callback, CLEO5_COMPAT, /* STRICT */ TRUE)
     _increment_test_index()
 end
 
 /// CS5 spec with known strict-validation differences: runs only with StrictValidation = 0
 function it_cs5_nonstrict(spec_name: string, callback: int)
-    _run_with_compat_mode(spec_name, callback, CLEO5_COMPAT, 0)
+    _run_spec_with_flags(spec_name, callback, CLEO5_COMPAT, /* STRICT */ FALSE)
     _increment_test_index()
 end
 
@@ -142,7 +142,7 @@ function _set_strict_mode(enabled: int)
     _cleo_tester_write_var(VAR_SAVED_STRICT, saved)
 
     int value = 0
-    if enabled <> 0
+    if enabled <> false
     then
         value = 1
     end
@@ -160,7 +160,7 @@ end
 
 /// registers new unit test in a test suite
 /// use assert_*(...) to validate result
-function _run_with_compat_mode(spec_name: string, callback: int, compat: int, strict: int)
+function _run_spec_with_flags(spec_name: string, callback: int, compat: int, strict: int)
     int index = _cleo_tester_read_var(VAR_TEST_INDEX)
     _cleo_tester_write_var(VAR_COMPAT, compat)
 
@@ -170,7 +170,7 @@ function _run_with_compat_mode(spec_name: string, callback: int, compat: int, st
 
     if compat == DEFAULT_COMPAT
     then
-        if strict <> 0
+        if strict <> false
         then
             trace "~s~Test #%d %s - STRICT VALIDATION" index spec_name
         else
