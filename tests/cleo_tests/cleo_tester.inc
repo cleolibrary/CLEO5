@@ -516,15 +516,27 @@ end
 
 /// checks if cleo.log contains specified string, otherwise stops the test execution
 function assert_cleo_log(find_string: string)
+    cleo_log_contains(find_string)
+    assert_result_true()
+end
+
+/// checks if cleo.log does not contain specified string, otherwise stops the test execution
+function assert_cleo_log_not_contains(find_string: string)
+    cleo_log_contains(find_string)
+    assert_result_false()
+end
+
+/// returns true if cleo.log contains specified string; fails the test if the log cannot be read
+function cleo_log_contains(find_string: string): logical
     int f
-    const LOG_FILE = "root:\cleo.log"
-    const LOG_FILE2 = "root:\cleo_copy.log"
+    const CLEO_LOG_FILE = "root:\cleo.log"
+    const CLEO_LOG_COPY = "root:\cleo_copy.log"
 
-    copy_file {fileName} LOG_FILE {newFileName} LOG_FILE2
+    // cleo.log is held open by CLEO, so the assertions work on a copy of it
+    copy_file {fileName} CLEO_LOG_FILE {newFileName} CLEO_LOG_COPY
 
-    if f = open_file LOG_FILE2 "rb"
+    if f = open_file CLEO_LOG_COPY "rb"
     then
-
         int size = get_file_size f
         int source = allocate_memory size
 
@@ -533,17 +545,20 @@ function assert_cleo_log(find_string: string)
             int p = strstr(source, find_string)
             close_file f
             free_memory source
-            assert_ptr(p)
+            return p <> 0
         else
             close_file f
             free_memory source
-            trace "Error: can't read file %s" LOG_FILE2
+            trace "Error: can't read file %s" CLEO_LOG_COPY
             assert(false) // fail
+            return false
         end
     else
-        trace "Error: can't open file %s" LOG_FILE2
+        trace "Error: can't open file %s" CLEO_LOG_COPY
         assert(false) // fail
     end
+
+    return false
 
     /// Finds the first occurrence of a substring in a string and returns a pointer to it
     function strstr<cdecl, 0x822650>(str: string, substr: string): string
