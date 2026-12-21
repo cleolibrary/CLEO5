@@ -60,6 +60,7 @@ namespace CLEO
 
     void CCleoInstance::OnScmInit1()
     {
+        CleoInstance.GameEnd();
         CleoInstance.ScmInit1_Orig();
         ReadScriptSpacePointers();
 
@@ -73,29 +74,37 @@ namespace CLEO
 
     void CCleoInstance::OnScmInit2()
     {
-        TRACE("CLEO initialization: Phase 2");
-        CGameVersionManager& gvm = CleoInstance.VersionManager;
-        auto& inj                = CleoInstance.CodeInjector;
+        static bool injected = false;
+        if (!injected)
+        {
+            injected = true;
 
-        inj.InjectFunction(GetScriptStringParam, gaddrof(::CRunningScript::ReadTextLabelFromScript));
+            TRACE("CLEO initialization: Phase 2");
+            CGameVersionManager& gvm = CleoInstance.VersionManager;
+            auto& inj                = CleoInstance.CodeInjector;
 
-        inj.ReplaceFunction(
-            OnDebugDisplayTextBuffer_Idle, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_IDLE),
-            &CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig
-        );
-        inj.ReplaceFunction(
-            OnDebugDisplayTextBuffer_Frontend, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_FRONTEND),
-            &CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig
-        );
-        inj.ReplaceFunction(
-            OnGameProcess, gvm.TranslateMemoryAddress(MA_CALL_GAME_PROCESS), &CleoInstance.OnGameProcess_Orig
-        );
+            inj.InjectFunction(GetScriptStringParam, gaddrof(::CRunningScript::ReadTextLabelFromScript));
 
-        CleoInstance.PluginSystem.LogLoadedPlugins();
+            inj.ReplaceFunction(
+                OnDebugDisplayTextBuffer_Idle, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_IDLE),
+                &CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig
+            );
+            inj.ReplaceFunction(
+                OnDebugDisplayTextBuffer_Frontend,
+                gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_FRONTEND),
+                &CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig
+            );
+            inj.ReplaceFunction(
+                OnGameProcess, gvm.TranslateMemoryAddress(MA_CALL_GAME_PROCESS), &CleoInstance.OnGameProcess_Orig
+            );
 
-        // re-read User directory path, as it could be modified by PortableGTA.asi
-        UpdateUserDirectoryPath();
+            CleoInstance.PluginSystem.LogLoadedPlugins();
 
+            // re-read User directory path, as it could be modified by PortableGTA.asi
+            UpdateUserDirectoryPath();
+        }
+
+        CleoInstance.GameEnd();
         CleoInstance.ScmInit2_Orig();
         ReadScriptSpacePointers();
 

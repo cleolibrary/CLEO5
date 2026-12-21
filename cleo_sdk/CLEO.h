@@ -414,6 +414,9 @@ namespace CLEO
 
         // void WINAPI OnAfterSave(DWORD saveSlot);
         AfterSave = 18, // game save has been written. saveSlot is 0-based
+
+        // bool WINAPI OnScriptReadTextLabel(CRunningScript* pScript, char* buff, int buffLen);
+        ScriptReadTextLabel = 19, // return true if the callback read the text argument and advanced the script, false to let CLEO read it
     };
 
     // used by CLEO_Log and Log callback

@@ -14,6 +14,16 @@ namespace CLEO
             return nullptr;
         }
 
+        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptReadTextLabel))
+        {
+            typedef bool WINAPI callback(CRunningScript*, char*, int);
+
+            if (((callback*)func)(thread, buff, buffLen))
+            {
+                return buff;
+            }
+        }
+
         auto paramType = thread->PeekDataType();
         auto arrayType = thread->PeekArrayType();
         auto isVariableInt =
