@@ -1,0 +1,54 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D61'
+test("0D61 (load_texture_from_bmp_file)", tests)
+terminate_this_custom_script
+
+const BMP_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.bmp"
+const MASK_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test_mask.bmp"
+
+function tests
+    it("should load a BMP without a mask", test_no_mask)
+    it("should load a BMP with a mask", test_with_mask)
+    it("should still load the image when the mask file is missing", test_missing_mask)
+    it("should fail for a missing or empty BMP path", test_missing)
+    return
+
+    function test_no_mask
+        int tex = 0x666
+        tex = load_texture_from_bmp_file {bmp} BMP_PATH {mask} ""
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_with_mask
+        int tex = 0x666
+        tex = load_texture_from_bmp_file {bmp} BMP_PATH {mask} MASK_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_missing_mask
+        int tex = 0x666
+        tex = load_texture_from_bmp_file {bmp} BMP_PATH {mask} "cleo\cleo_tests\NewOpcodes\fixtures\no_mask_nd.bmp"
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_missing
+        int tex = 0x666
+        tex = load_texture_from_bmp_file {bmp} "cleo\cleo_tests\NewOpcodes\fixtures\no_bmp_nd.bmp" {mask} ""
+        assert_result_false()
+        assert_eq(tex, 0)
+
+        tex = 0x666
+        tex = load_texture_from_bmp_file {bmp} "" {mask} ""
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+end

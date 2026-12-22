@@ -1,0 +1,45 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D46'
+test("0D46 (find_texture_in_txd_with_id)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should find a texture by name using the txd slot id", test_found)
+    it("should fail for a missing texture name", test_missing_texture)
+    it("should fail for an invalid txd id", test_invalid_id)
+    return
+
+    function test_found
+        int txdId = -1
+        int tex = 0x666
+        load_txd {txd} "nd_find_id_txd" {path} "MODELS\hud.txd"
+        assert_result_true()
+        txdId = get_txd_id {txd} "nd_find_id_txd"
+        assert_range(txdId, 0, 100000)
+        tex = find_texture_in_txd_with_id {texture} "radardisc" {dictionary} txdId
+        assert_result_true()
+        assert_ptr(tex)
+    end
+
+    function test_missing_texture
+        int txdId = -1
+        int tex = 0x666
+        load_txd {txd} "nd_find_id_txd2" {path} "MODELS\hud.txd"
+        assert_result_true()
+        txdId = get_txd_id {txd} "nd_find_id_txd2"
+        assert_range(txdId, 0, 100000)
+        tex = find_texture_in_txd_with_id {texture} "no_such_tex_nd" {dictionary} txdId
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+
+    function test_invalid_id
+        int tex = 0x666
+        tex = find_texture_in_txd_with_id {texture} "radardisc" {dictionary} -1
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+end

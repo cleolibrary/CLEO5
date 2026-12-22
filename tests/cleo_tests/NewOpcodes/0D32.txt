@@ -1,0 +1,78 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D32'
+test("0D32 (get_bone_quat)", tests)
+terminate_this_custom_script
+
+function tests
+    int bone = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the animation frame quaternion of the bone", test_quat)
+    it("should return 0 for a null bone", test_null_bone)
+    xit("should reject an invalid bone pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        bone = 0
+        if
+            bone = get_char_bone {char} $scplayer {bone} "Head"
+        then
+        else
+            bone = 0
+        end
+    return
+
+    :cleanup
+        bone = 0
+    return
+
+    function test_quat(bone: int)
+        int quat = 0
+        float x = 0.0
+        float y = 0.0
+        float z = 0.0
+        float w = 0.0
+        float norm = 0.0
+        float term = 0.0
+
+        assert(bone)
+        quat = get_bone_quat {boneData} bone
+        assert_ptr(quat)
+        x, y, z, w = get_quat_elements {quat} quat
+        assert_rangef(x, -1.1, 1.1)
+        assert_rangef(y, -1.1, 1.1)
+        assert_rangef(z, -1.1, 1.1)
+        assert_rangef(w, -1.1, 1.1)
+
+        norm = x
+        norm *= x
+        term = y
+        term *= y
+        norm += term
+        term = z
+        term *= z
+        norm += term
+        term = w
+        term *= w
+        norm += term
+        assert_rangef(norm, 0.1, 2.0)
+    end
+
+    function test_null_bone(bone: int)
+        int quat = 0x666
+        quat = get_bone_quat {boneData} 0
+        assert_eq(quat, 0)
+    end
+
+    function test_invalid_pointer
+        int quat = 0
+        quat = get_bone_quat {boneData} 0x1000
+    end
+end

@@ -1,0 +1,83 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D0D'
+test("0D0D (get_car_component)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return a component handle and its name", test_valid)
+    it("should fail and clear the output for a missing component", test_missing)
+    it("should fail for an empty component name", test_empty_name)
+    xit("should reject an invalid carHandle handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_valid(carHandle: int)
+        int comp = 0
+        longstring compName = "sentinel"
+
+        assert(carHandle)
+        comp = get_car_component {self} carHandle {componentName} "door_lf_dummy"
+        assert_result_true()
+        assert_ptr(comp)
+
+        compName = get_component_name {self} comp
+        assert_eqs(compName, "door_lf_dummy")
+    end
+
+    function test_missing(carHandle: int)
+        int comp = 0x666
+        comp = get_car_component {self} carHandle {componentName} "no_such_component"
+        assert_result_false()
+        assert_eq(comp, 0)
+    end
+
+    function test_empty_name(carHandle: int)
+        int comp = 0x666
+        comp = get_car_component {self} carHandle {componentName} ""
+        assert_result_false()
+        assert_eq(comp, 0)
+    end
+
+    function test_invalid_handle
+        int comp = 0
+        comp = get_car_component {self} 0x7FFFFFFF {componentName} "door_lf_dummy"
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

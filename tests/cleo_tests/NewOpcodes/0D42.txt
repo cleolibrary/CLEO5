@@ -1,0 +1,36 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D42'
+test("0D42 (load_txd)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should load an existing txd file under a new name", test_load)
+    it("should accept a repeated load of an already registered name", test_duplicate)
+    xit("should fail for a missing txd file (disabled: game opens a modal file error box)", test_missing)
+    return
+
+    function test_load
+        int txdId = -1
+        load_txd {txd} "nd_test_txd_ok" {path} "MODELS\hud.txd"
+        assert_result_true()
+        txdId = get_txd_id {txd} "nd_test_txd_ok"
+        assert_range(txdId, 0, 100000)
+    end
+
+    function test_duplicate
+        load_txd {txd} "nd_test_txd_dup" {path} "MODELS\hud.txd"
+        assert_result_true()
+        load_txd {txd} "nd_test_txd_dup" {path} "MODELS\hud.txd"
+        assert_result_true()
+        load_txd {txd} "nd_test_txd_dup" {path} "MODELS\no_such_file_nd.txd"
+        assert_result_true() // name is already registered, path is not re-read
+    end
+
+    function test_missing
+        load_txd {txd} "nd_test_txd_missing" {path} "MODELS\no_such_file_nd.txd"
+        assert_result_false()
+    end
+end

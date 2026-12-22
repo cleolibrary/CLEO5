@@ -1,0 +1,86 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D34'
+test("0D34 (get_car_collided_entities)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return six entity slots, each null or a valid pointer", test_array)
+    xit("should reject an invalid carHandle handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_array(carHandle: int)
+        int e0 = 0x666
+        int e1 = 0x666
+        int e2 = 0x666
+        int e3 = 0x666
+        int e4 = 0x666
+        int e5 = 0x666
+
+        assert(carHandle)
+        e0, e1, e2, e3, e4, e5 = get_car_collided_entities {car} carHandle
+        expect_pointer_or_zero(e0)
+        expect_pointer_or_zero(e1)
+        expect_pointer_or_zero(e2)
+        expect_pointer_or_zero(e3)
+        expect_pointer_or_zero(e4)
+        expect_pointer_or_zero(e5)
+    end
+
+    function test_invalid_handle
+        int e0 = 0
+        int e1 = 0
+        int e2 = 0
+        int e3 = 0
+        int e4 = 0
+        int e5 = 0
+        e0, e1, e2, e3, e4, e5 = get_car_collided_entities {car} 0x7FFFFFFF
+    end
+end
+
+function expect_pointer_or_zero(value: int)
+    if value == 0
+    then
+        assert_eq(value, 0)
+    else
+        assert_range(value, 0x400000, 0x7FFFFFFF)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

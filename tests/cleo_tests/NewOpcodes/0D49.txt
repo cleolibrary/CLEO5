@@ -1,0 +1,117 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D49'
+test("0D49 (string_cmp)", tests)
+terminate_this_custom_script
+
+function tests
+    int bufA = 0
+    int bufB = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return 0 and true for equal strings", test_equal)
+    it("should detect a lexicographically smaller first string", test_less)
+    it("should detect a lexicographically greater first string", test_greater)
+    it("should treat a prefix as different from the longer string", test_prefix)
+    it("should compare empty strings and be case sensitive", test_empty_case)
+    it("should accept C string buffers passed as pointers", test_buffers)
+    return
+
+    :setup
+        bufA = allocate_memory {size} 100
+        bufB = allocate_memory {size} 100
+        write_memory {address} bufA {size} 100 {value} 0 {vp} false
+        write_memory {address} bufB {size} 100 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} bufA
+        free_memory {address} bufB
+        bufA = 0
+        bufB = 0
+    return
+
+    function test_equal
+        longstring a = "abc"
+        longstring b = "abc"
+        int result = -1
+
+        result = string_cmp {strA} a {strB} b
+        assert_result_true()
+        assert_eq(result, 0)
+    end
+
+    function test_less
+        longstring a = "abc"
+        longstring b = "abd"
+        int result = 0
+
+        result = string_cmp {strA} a {strB} b
+        assert_result_false()
+        assert_range(result, -1000, -1)
+    end
+
+    function test_greater
+        longstring a = "abd"
+        longstring b = "abc"
+        int result = 0
+
+        result = string_cmp {strA} a {strB} b
+        assert_result_false()
+        assert_range(result, 1, 1000)
+    end
+
+    function test_prefix
+        longstring a = "abc"
+        longstring b = "abcd"
+        int result = 0
+
+        result = string_cmp {strA} a {strB} b
+        assert_result_false()
+        assert_range(result, -1000, -1)
+
+        result = string_cmp {strA} b {strB} a
+        assert_result_false()
+        assert_range(result, 1, 1000)
+    end
+
+    function test_empty_case
+        longstring empty = ""
+        longstring anotherEmpty = ""
+        longstring lower = "abc"
+        longstring upper = "ABC"
+        int result = -1
+
+        result = string_cmp {strA} empty {strB} anotherEmpty
+        assert_result_true()
+        assert_eq(result, 0)
+
+        result = string_cmp {strA} empty {strB} lower
+        assert_result_false()
+        assert_range(result, -1000, -1)
+
+        result = string_cmp {strA} lower {strB} upper
+        assert_result_false()
+        assert_neq(result, 0)
+    end
+
+    function test_buffers(bufA: int, bufB: int)
+        int result = -1
+
+        string_format bufA = "yes"
+        string_format bufB = "yes"
+        result = -1
+        result = string_cmp {strA} bufA {strB} bufB
+        assert_result_true()
+        assert_eq(result, 0)
+
+        string_format bufB = "no"
+        result = -1
+        result = string_cmp {strA} bufA {strB} bufB
+        assert_result_false()
+        assert_neq(result, 0)
+    end
+end

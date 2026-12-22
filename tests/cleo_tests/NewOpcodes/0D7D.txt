@@ -1,0 +1,39 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D7D'
+test("0D7D (clean_loaded_texture)", tests)
+terminate_this_custom_script
+
+const PNG_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.png"
+
+function tests
+    it("should free a loaded texture and allow loading again", test_clean)
+    it("should ignore null and unknown texture pointers", test_unknown)
+    return
+
+    function test_clean
+        int tex = 0x666
+        int tex2 = 0x666
+        tex = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+        clean_loaded_texture {self} tex // second call is harmless
+        tex2 = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(tex2)
+        clean_loaded_texture {self} tex2
+    end
+
+    function test_unknown
+        clean_loaded_texture {self} 0
+        clean_loaded_texture {self} 0xDEADBEEF
+        int tex = 0x666
+        tex = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+end

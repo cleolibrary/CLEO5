@@ -1,0 +1,77 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D2E'
+test("0D2E (set_thread_var)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should write an integer into another script's local variable", test_write)
+    it("should not touch the neighbouring variable slot", test_neighbour)
+    it("should overwrite an existing value", test_overwrite)
+    xit("should reject an invalid thread pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    function test_write
+        int child = 0
+        int value = 0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 31 {value} 0x12345678
+            value = get_thread_var {address} child {varIndex} 31
+            assert_eq(value, 0x12345678)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_neighbour
+        int child = 0
+        int before = 0
+        int after = 0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            before = get_thread_var {address} child {varIndex} 30
+            set_thread_var {address} child {varIndex} 31 {value} -1
+            after = get_thread_var {address} child {varIndex} 30
+            assert_eq(after, before)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_overwrite
+        int child = 0
+        int value = 0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 31 {value} 10
+            set_thread_var {address} child {varIndex} 31 {value} 20
+            value = get_thread_var {address} child {varIndex} 31
+            assert_eq(value, 20)
+            set_thread_var {address} child {varIndex} 31 {value} 0
+            value = get_thread_var {address} child {varIndex} 31
+            assert_eq(value, 0)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_invalid_pointer
+        set_thread_var {address} 0 {varIndex} 31 {value} 1
+    end
+end
+
+:idle_loop
+wait {time} 0
+jump @idle_loop

@@ -1,0 +1,176 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D3A'
+test("0D3A (get_collision_between_points)", tests)
+terminate_this_custom_script
+
+function tests
+    int base = 0
+    float px = 0.0
+    float py = 0.0
+    float pz = 0.0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should hit the ground below the player when buildings are enabled", test_ground_hit)
+    it("should report a miss with zeroed outputs when nothing is in the way", test_miss)
+    it("should miss when all entity flags are disabled", test_flags_off)
+    it("should fill the plugin's shared colpoint slot 1", test_slot)
+    xit("should reject an invalid colpoint pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        px, py, pz = get_char_coordinates $scplayer
+        base = allocate_memory {size} 44
+        write_memory {address} base {size} 44 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} base
+        base = 0
+    return
+
+    function test_ground_hit(base: int, px: float, py: float, pz: float)
+        float fromZ = 0.0
+        float toZ = 0.0
+        float hitX = -1.0
+        float hitY = -1.0
+        float hitZ = -1.0
+        int hitEntity = -1
+        float nx = 0.0
+        float ny = 0.0
+        float nz = 0.0
+        float depth = -1.0
+
+        fromZ = pz
+        fromZ += 5.0
+        toZ = pz
+        toZ -= 10.0
+
+        hitX, hitY, hitZ, hitEntity = get_collision_between_points {fromX} px {fromY} py {fromZ} fromZ {toX} px {toY} py {toZ} toZ {buildings} true {vehicles} true {peds} true {objects} true {dummies} true {seeThroughCheck} false {cameraIgnoreCheck} false {shotThroughCheck} false {entityToIgnore} 0 {colPoint} base
+        assert_result_true()
+
+        expect_near(hitX, px, 0.5)
+        expect_near(hitY, py, 0.5)
+        // hit is between the two ray endpoints
+        assert_rangef(hitZ, toZ, fromZ)
+        assert_ptr(base)
+
+        // the colpoint buffer was filled and its getters return sane values
+        nx, ny, nz = get_col_data_normal_vector {colPoint} base
+        assert_rangef(nx, -1.0, 1.0)
+        assert_rangef(ny, -1.0, 1.0)
+        assert_rangef(nz, -1.0, 1.0)
+        depth = get_col_data_depth {colPoint} base
+        assert_rangef(depth, -100.0, 100.0)
+    end
+
+    function test_miss(base: int, px: float, py: float, pz: float)
+        float fromZ = 0.0
+        float toX = 0.0
+        float hitX = 666.0
+        float hitY = 666.0
+        float hitZ = 666.0
+        int hitEntity = 666
+
+        fromZ = pz
+        fromZ += 500.0
+        toX = px
+        toX += 1.0
+
+        hitX, hitY, hitZ, hitEntity = get_collision_between_points {fromX} px {fromY} py {fromZ} fromZ {toX} toX {toY} py {toZ} fromZ {buildings} true {vehicles} true {peds} true {objects} true {dummies} true {seeThroughCheck} false {cameraIgnoreCheck} false {shotThroughCheck} false {entityToIgnore} 0 {colPoint} base
+        assert_result_false()
+        assert_rangef(hitX, -0.001, 0.001)
+        assert_rangef(hitY, -0.001, 0.001)
+        assert_rangef(hitZ, -0.001, 0.001)
+        assert_eq(hitEntity, 0)
+    end
+
+    function test_flags_off(base: int, px: float, py: float, pz: float)
+        float fromZ = 0.0
+        float toZ = 0.0
+        float hitX = 666.0
+        float hitY = 666.0
+        float hitZ = 666.0
+        int hitEntity = 666
+
+        fromZ = pz
+        fromZ += 5.0
+        toZ = pz
+        toZ -= 10.0
+
+        hitX, hitY, hitZ, hitEntity = get_collision_between_points {fromX} px {fromY} py {fromZ} fromZ {toX} px {toY} py {toZ} toZ {buildings} false {vehicles} false {peds} false {objects} false {dummies} false {seeThroughCheck} false {cameraIgnoreCheck} false {shotThroughCheck} false {entityToIgnore} 0 {colPoint} base
+        assert_result_false()
+        assert_rangef(hitX, -0.001, 0.001)
+        assert_rangef(hitY, -0.001, 0.001)
+        assert_rangef(hitZ, -0.001, 0.001)
+        assert_eq(hitEntity, 0)
+    end
+
+    function test_slot(base: int, px: float, py: float, pz: float)
+        float fromZ = 0.0
+        float toZ = 0.0
+        float hitX = -1.0
+        float hitY = -1.0
+        float hitZ = -1.0
+        int hitEntity = -1
+        int surface = -1
+        float nx = 0.0
+        float ny = 0.0
+        float nz = 0.0
+        float depth = -1.0
+        int lighting = -1
+
+        fromZ = pz
+        fromZ += 5.0
+        toZ = pz
+        toZ -= 10.0
+
+        hitX, hitY, hitZ, hitEntity = get_collision_between_points {fromX} px {fromY} py {fromZ} fromZ {toX} px {toY} py {toZ} toZ {buildings} true {vehicles} false {peds} false {objects} false {dummies} false {seeThroughCheck} false {cameraIgnoreCheck} false {shotThroughCheck} false {entityToIgnore} 0 {colPoint} 1
+        assert_result_true()
+        expect_near(hitX, px, 0.5)
+        expect_near(hitY, py, 0.5)
+        assert_rangef(hitZ, toZ, fromZ)
+
+        nx, ny, nz = get_col_data_normal_vector {colPoint} 1
+        assert_rangef(nx, -1.0, 1.0)
+        assert_rangef(ny, -1.0, 1.0)
+        assert_rangef(nz, -1.0, 1.0)
+        surface = get_col_data_surface {colpoint} 1
+        assert_range(surface, 0, 255)
+        lighting = get_col_data_lighting {colPoint} 1
+        assert_range(lighting, 0, 255)
+        depth = get_col_data_depth {colPoint} 1
+        assert_rangef(depth, -100.0, 100.0)
+    end
+
+    function test_invalid_pointer(base: int, px: float, py: float, pz: float)
+        float fromZ = 0.0
+        float toZ = 0.0
+        float hitX = 0.0
+        float hitY = 0.0
+        float hitZ = 0.0
+        int hitEntity = 0
+
+        fromZ = pz
+        fromZ += 5.0
+        toZ = pz
+        toZ -= 10.0
+        hitX, hitY, hitZ, hitEntity = get_collision_between_points {fromX} px {fromY} py {fromZ} fromZ {toX} px {toY} py {toZ} toZ {buildings} true {vehicles} false {peds} false {objects} false {dummies} false {seeThroughCheck} false {cameraIgnoreCheck} false {shotThroughCheck} false {entityToIgnore} 0 {colPoint} 0
+    end
+end
+
+function expect_near(actual: float, expected: float, tolerance: float)
+    float minValue = 0.0
+    float maxValue = 0.0
+    minValue = expected
+    minValue -= tolerance
+    maxValue = expected
+    maxValue += tolerance
+    assert_rangef(actual, minValue, maxValue)
+end

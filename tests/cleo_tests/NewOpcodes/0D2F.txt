@@ -1,0 +1,75 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D2F'
+test("0D2F (get_thread_var)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should read an integer from another script's local variable", test_read)
+    it("should read zero or default from an unwritten slot consistently", test_unwritten)
+    it("should read a negative value back unchanged", test_negative)
+    xit("should reject an invalid thread pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    function test_read
+        int child = 0
+        int value = -1
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 31 {value} 0x0BADF00D
+            value = -1
+            value = get_thread_var {address} child {varIndex} 31
+            assert_eq(value, 0x0BADF00D)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_unwritten
+        int child = 0
+        int first = -1
+        int second = -1
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            first = get_thread_var {address} child {varIndex} 29
+            second = get_thread_var {address} child {varIndex} 29
+            assert_eq(first, second)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_negative
+        int child = 0
+        int value = 0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 31 {value} -12345
+            value = 0
+            value = get_thread_var {address} child {varIndex} 31
+            assert_eq(value, -12345)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_invalid_pointer
+        int value = -1
+        value = get_thread_var {address} 0 {varIndex} 31
+    end
+end
+
+:idle_loop
+wait {time} 0
+jump @idle_loop

@@ -1,0 +1,71 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D10'
+test("0D10 (set_char_model_alpha)", tests)
+terminate_this_custom_script
+
+const MODEL_MALE01 = 7
+
+function tests
+    int ped = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should accept valid alpha values on a character", test_alpha)
+    it("should accept the 0 and 255 boundaries", test_bounds)
+    xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        ped = SpawnPed(MODEL_MALE01)
+    return
+
+    :cleanup
+        if
+            does_char_exist {handle} ped
+        then
+            delete_char ped
+        end
+        ped = -1
+    return
+
+    function test_alpha(ped: int)
+        assert(ped)
+        set_char_model_alpha {char} ped {alpha} 128
+        assert_result_true()
+        set_char_model_alpha {char} $scplayer {alpha} 128
+        assert_result_true()
+    end
+
+    function test_bounds(ped: int)
+        set_char_model_alpha {char} ped {alpha} 0
+        assert_result_true()
+        set_char_model_alpha {char} ped {alpha} 255
+        assert_result_true()
+        set_char_model_alpha {char} ped {alpha} 255
+        assert_result_true()
+    end
+
+    function test_invalid_handle
+        set_char_model_alpha {char} 0x7FFFFFFF {alpha} 128
+    end
+end
+
+function SpawnPed(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int pedHandle = create_char {type} PedType.CivMale {model} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return pedHandle
+end

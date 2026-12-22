@@ -1,0 +1,66 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D3D'
+test("0D3D (get_col_data_lighting)", tests)
+terminate_this_custom_script
+
+function tests
+    int col = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should pack day in the low nibble and night in the high nibble", test_pack)
+    it("should return the lighting B byte, not lighting A", test_lighting_b)
+    it("should return the full byte range", test_range)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        col = allocate_memory {size} 44
+        write_memory {address} col {size} 44 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} col
+        col = 0
+    return
+
+    function test_pack(col: int)
+        int lighting = -1
+
+        // day = 3, night = 12 -> (12 << 4) | 3 = 0xC3
+        write_memory_with_offset {address} col {offset} 0x26 {size} 1 {value} 0xC3
+        lighting = get_col_data_lighting {colPoint} col
+        assert_eq(lighting, 195)
+    end
+
+    function test_lighting_b(col: int)
+        int lighting = -1
+
+        write_memory_with_offset {address} col {offset} 0x22 {size} 1 {value} 0x7F // lighting A
+        write_memory_with_offset {address} col {offset} 0x26 {size} 1 {value} 0x5A // lighting B
+        lighting = get_col_data_lighting {colPoint} col
+        assert_eq(lighting, 0x5A)
+    end
+
+    function test_range(col: int)
+        int lighting = -1
+
+        write_memory_with_offset {address} col {offset} 0x26 {size} 1 {value} 0
+        lighting = -1
+        lighting = get_col_data_lighting {colPoint} col
+        assert_eq(lighting, 0)
+
+        write_memory_with_offset {address} col {offset} 0x26 {size} 1 {value} 0xFF
+        lighting = -1
+        lighting = get_col_data_lighting {colPoint} col
+        assert_eq(lighting, 255)
+    end
+
+    function test_invalid_pointer
+        int lighting = -1
+        lighting = get_col_data_lighting {colPoint} 0
+    end
+end

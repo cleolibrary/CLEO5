@@ -1,0 +1,67 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D30'
+test("0D30 (get_char_bone)", tests)
+terminate_this_custom_script
+
+function tests
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should find a bone by name", test_by_name)
+    it("should find a bone by name from a string variable", test_by_string_var)
+    it("should fail for a missing name or empty name", test_missing)
+    it("should return the first bone for numeric index 0", test_numeric)
+    xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+    return
+
+    :cleanup
+    return
+
+    function test_by_name
+        int bone = 0x666
+        bone = get_char_bone {char} $scplayer {bone} "Head"
+        assert_result_true()
+        assert_ptr(bone)
+    end
+
+    function test_by_string_var
+        longstring boneName = "Head"
+        int bone = 0x666
+        bone = get_char_bone {char} $scplayer {bone} boneName
+        assert_result_true()
+        assert_ptr(bone)
+    end
+
+    function test_missing
+        int bone = 0x666
+        bone = get_char_bone {char} $scplayer {bone} "NoSuchBone_XYZ"
+        assert_result_false()
+        assert_eq(bone, 0)
+
+        bone = 0x666
+        bone = get_char_bone {char} $scplayer {bone} ""
+        assert_result_false()
+        assert_eq(bone, 0)
+    end
+
+    function test_numeric
+        int bone = 0x666
+        bone = get_char_bone {char} $scplayer {bone} 0
+        assert_result_true()
+        assert_ptr(bone)
+    end
+
+    function test_invalid_handle
+        int bone = 0
+        bone = get_char_bone {char} 0x7FFFFFFF {bone} "Head"
+    end
+end

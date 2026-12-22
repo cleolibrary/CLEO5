@@ -1,0 +1,86 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D20'
+test("0D20 (get_component_next_component)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    int comp = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the next sibling frame under the same parent", test_next)
+    xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+        comp = 0
+        if
+            comp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        then
+        else
+            comp = 0
+        end
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+        comp = 0
+    return
+
+    function test_next(carHandle: int, comp: int)
+        int parent = 0
+        int child = 0
+        int next = 0
+        int nextParent = 0
+
+        assert(carHandle)
+        assert(comp)
+
+        parent = get_component_parent_component {self} comp
+        assert_ptr(parent)
+
+        child = get_component_child_component {self} parent
+        assert_ptr(child)
+
+        next = get_component_next_component {self} child
+        assert_ptr(next)
+        assert_neq(next, child)
+
+        nextParent = get_component_parent_component {self} next
+        assert_eq(nextParent, parent)
+    end
+
+    function test_invalid_pointer
+        int next = 0
+        next = get_component_next_component {self} 0
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

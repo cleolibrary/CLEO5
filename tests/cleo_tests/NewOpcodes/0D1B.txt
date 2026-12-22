@@ -1,0 +1,110 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D1B'
+test("0D1B (get_entity_type_and_class)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    int carHandle2 = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return vehicle type and a class pointer for a car", test_car)
+    it("should return ped type and a class pointer for the player", test_player)
+    it("should return the same class for two cars of the same model", test_same_class)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+        carHandle2 = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        if
+            does_vehicle_exist {handle} carHandle2
+        then
+            delete_car carHandle2
+        end
+        carHandle = -1
+        carHandle2 = -1
+    return
+
+    // NOTE: the handler casts the parameter straight to CEntity*, so it takes an entity
+    // pointer (get_vehicle_pointer / get_ped_pointer), not a script handle.
+    function test_car(carHandle: int)
+        int entityPtr = 0
+        int entityType = -1
+        int entityClass = -1
+
+        assert(carHandle)
+        entityPtr = get_vehicle_pointer {handle} carHandle
+        assert_ptr(entityPtr)
+        entityType, entityClass = get_entity_type_and_class {entity} entityPtr
+        assert_eq(entityType, 2) // EntityTypes.Vehicle
+        assert_ptr(entityClass)
+        assert_range(entityClass, 0x400000, 0x7FFFFFFF)
+    end
+
+    function test_player
+        int entityPtr = 0
+        int entityType = -1
+        int entityClass = -1
+
+        entityPtr = get_ped_pointer {char} $scplayer
+        assert_ptr(entityPtr)
+        entityType, entityClass = get_entity_type_and_class {entity} entityPtr
+        assert_eq(entityType, 3) // EntityTypes.Ped
+        assert_ptr(entityClass)
+        assert_range(entityClass, 0x400000, 0x7FFFFFFF)
+    end
+
+    function test_same_class(carHandle: int, carHandle2: int)
+        int ptr1 = 0
+        int ptr2 = 0
+        int type1 = -1
+        int class1 = -1
+        int type2 = -1
+        int class2 = -1
+
+        assert(carHandle)
+        assert(carHandle2)
+
+        ptr1 = get_vehicle_pointer {handle} carHandle
+        ptr2 = get_vehicle_pointer {handle} carHandle2
+        assert_ptr(ptr1)
+        assert_ptr(ptr2)
+
+        type1, class1 = get_entity_type_and_class {entity} ptr1
+        type2, class2 = get_entity_type_and_class {entity} ptr2
+        assert_eq(type1, 2)
+        assert_eq(type2, 2)
+        assert_eq(class1, class2)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

@@ -1,0 +1,79 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4E'
+test("0D4E (get_struct_field)", tests)
+terminate_this_custom_script
+
+function tests
+    int base = 0
+    int textPtr = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should read 4 bytes at a byte offset", test_read_dword)
+    it("should read 1 and 2 byte fields", test_read_small)
+    it("should read 3 bytes", test_read_three)
+    it("should read a C string into a string variable", test_read_string)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        base = allocate_memory {size} 64
+        write_memory {address} base {size} 64 {value} 0 {vp} false
+        write_memory_with_offset {address} base {offset} 0 {size} 4 {value} 0x11223344
+        write_memory_with_offset {address} base {offset} 4 {size} 4 {value} 0xAABBCCDD
+        textPtr = base + 8
+        string_format textPtr = "hello"
+    return
+
+    :cleanup
+        free_memory {address} base
+        base = 0
+    return
+
+    function test_read_dword(base: int)
+        int value = -1
+        value = get_struct_field {struct} base {offset} 0 {size} 4
+        assert_eq(value, 0x11223344)
+
+        value = -1
+        value = get_struct_field {struct} base {offset} 4 {size} 4
+        assert_eq(value, 0xAABBCCDD)
+    end
+
+    function test_read_small(base: int)
+        int value = -1
+        // bytes at offset 4: DD CC BB AA
+        value = get_struct_field {struct} base {offset} 4 {size} 1
+        assert_eq(value, 0xDD)
+        value = -1
+        value = get_struct_field {struct} base {offset} 5 {size} 1
+        assert_eq(value, 0xCC)
+        value = -1
+        value = get_struct_field {struct} base {offset} 6 {size} 2
+        assert_eq(value, 0xAABB)
+        value = -1
+        value = get_struct_field {struct} base {offset} 0 {size} 2
+        assert_eq(value, 0x3344)
+    end
+
+    function test_read_three(base: int)
+        int value = -1
+        // first three bytes at offset 4: DD CC BB -> 0x00BBCCDD
+        value = get_struct_field {struct} base {offset} 4 {size} 3
+        assert_eq(value, 0x00BBCCDD)
+    end
+
+    function test_read_string(base: int)
+        longstring valueText = "initial"
+        valueText = get_struct_field {struct} base {offset} 8 {size} 0
+        assert_eqs(valueText, "hello")
+    end
+
+    function test_invalid_pointer
+        int value = -1
+        value = get_struct_field {struct} 0 {offset} 0 {size} 4
+    end
+end

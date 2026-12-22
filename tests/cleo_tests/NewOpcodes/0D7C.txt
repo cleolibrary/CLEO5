@@ -1,0 +1,40 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D7C'
+test("0D7C (load_texture_from_dds_file)", tests)
+terminate_this_custom_script
+
+const DDS_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.dds"
+
+function tests
+    it("should load a DDS image", test_load)
+    it("should fail for a missing, empty or too-short path", test_missing)
+    return
+
+    function test_load
+        int tex = 0x666
+        tex = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_missing
+        int tex = 0x666
+        tex = load_texture_from_dds_file {dds} "cleo\cleo_tests\NewOpcodes\fixtures\no_dds_nd.dds"
+        assert_result_false()
+        assert_eq(tex, 0)
+
+        tex = 0x666
+        tex = load_texture_from_dds_file {dds} ""
+        assert_result_false()
+        assert_eq(tex, 0)
+
+        tex = 0x666
+        tex = load_texture_from_dds_file {dds} "abc"
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+end

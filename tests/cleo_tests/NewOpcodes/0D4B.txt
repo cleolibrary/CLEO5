@@ -1,0 +1,89 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4B'
+test("0D4B (string_str)", tests)
+terminate_this_custom_script
+
+function tests
+    int buf = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should find a substring in a string literal", test_found_literal)
+    it("should find a substring in a C string buffer", test_found_buffer)
+    it("should find a substring at the start and at the end", test_bounds)
+    it("should return 0 and false when the substring is missing", test_missing)
+    it("should be case sensitive", test_case)
+    it("should find an empty substring", test_empty)
+    return
+
+    :setup
+        buf = allocate_memory {size} 100
+        write_memory {address} buf {size} 100 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} buf
+        buf = 0
+    return
+
+    function test_found_literal
+        longstring haystack = "hello world"
+        int result = 0
+
+        result = string_str {string} haystack {substring} "world"
+        assert_result_true()
+        assert(result)
+    end
+
+    function test_found_buffer(buf: int)
+        int result = 0
+        string_format buf = "hello world"
+        result = string_str {string} buf {substring} "llo"
+        assert_result_true()
+        assert(result)
+    end
+
+    function test_bounds
+        longstring haystack = "abcdef"
+        int result = 0
+        result = string_str {string} haystack {substring} "abc"
+        assert_result_true()
+        assert(result)
+        result = 0
+        result = string_str {string} haystack {substring} "def"
+        assert_result_true()
+        assert(result)
+    end
+
+    function test_missing
+        longstring haystack = "hello world"
+        int result = -1
+        result = string_str {string} haystack {substring} "xyz"
+        assert_result_false()
+        assert_eq(result, 0)
+
+        result = -1
+        result = string_str {string} haystack {substring} "hello world!" // longer than haystack
+        assert_result_false()
+        assert_eq(result, 0)
+    end
+
+    function test_case
+        longstring haystack = "hello"
+        int result = -1
+        result = string_str {string} haystack {substring} "HELLO"
+        assert_result_false()
+        assert_eq(result, 0)
+    end
+
+    function test_empty
+        longstring haystack = "abc"
+        int result = -1
+        result = string_str {string} haystack {substring} ""
+        assert_result_true()
+        assert(result)
+    end
+end

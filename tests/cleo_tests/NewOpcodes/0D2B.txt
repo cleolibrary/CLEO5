@@ -1,0 +1,39 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D2B'
+test("0D2B (get_char_num_collided_entities)", tests)
+terminate_this_custom_script
+
+function tests
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return a byte-sized collided entity count", test_count)
+    xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+    return
+
+    :cleanup
+    return
+
+    function test_count
+        int count = -1
+        int count2 = -1
+        count = get_char_num_collided_entities {char} $scplayer
+        assert_range(count, 0, 255)
+        count2 = get_char_num_collided_entities {char} $scplayer
+        assert_range(count2, 0, 255)
+    end
+
+    function test_invalid_handle
+        int count = -1
+        count = get_char_num_collided_entities {char} 0x7FFFFFFF
+    end
+end

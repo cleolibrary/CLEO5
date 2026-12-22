@@ -1,0 +1,84 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4A'
+test("0D4A (string_cat)", tests)
+terminate_this_custom_script
+
+function tests
+    int dst = 0
+    int src = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should append a literal string to the buffer", test_append_literal)
+    it("should append an empty string without changing the destination", test_append_empty)
+    it("should support multiple appends", test_multiple)
+    it("should append into an empty buffer", test_empty_destination)
+    it("should append a string from another buffer", test_append_buffer)
+    return
+
+    :setup
+        dst = allocate_memory {size} 100
+        src = allocate_memory {size} 100
+        write_memory {address} dst {size} 100 {value} 0 {vp} false
+        write_memory {address} src {size} 100 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} dst
+        free_memory {address} src
+        dst = 0
+        src = 0
+    return
+
+    function test_append_literal(dst: int)
+        string_format dst = "abc"
+        string_cat {destination} dst {source} "def"
+        // "abcdef\0"
+        expect_dword(dst, 0, 0x64636261)
+        expect_dword(dst, 4, 0x00006665)
+    end
+
+    function test_append_empty(dst: int)
+        string_format dst = "abc"
+        string_cat {destination} dst {source} ""
+        // "abc\0"
+        expect_dword(dst, 0, 0x00636261)
+        expect_dword(dst, 4, 0x00000000)
+    end
+
+    function test_multiple(dst: int)
+        string_format dst = "a"
+        string_cat {destination} dst {source} "b"
+        string_cat {destination} dst {source} "c"
+        string_cat {destination} dst {source} "def"
+        // "abcdef\0"
+        expect_dword(dst, 0, 0x64636261)
+        expect_dword(dst, 4, 0x00006665)
+    end
+
+    function test_empty_destination(dst: int)
+        string_cat {destination} dst {source} "xyz"
+        // "xyz\0"
+        expect_dword(dst, 0, 0x007A7978)
+    end
+
+    function test_append_buffer(dst: int, src: int)
+        string_format dst = "hello"
+        string_format src = " world"
+        string_cat {destination} dst {source} src
+        // "hello world\0"
+        expect_dword(dst, 0, 0x6C6C6568)
+        expect_dword(dst, 4, 0x6F77206F)
+        expect_dword(dst, 8, 0x00646C72)
+        // source buffer must stay untouched
+        expect_dword(src, 0, 0x726F7720)
+    end
+end
+
+function expect_dword(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    assert_eq(value, expected)
+end

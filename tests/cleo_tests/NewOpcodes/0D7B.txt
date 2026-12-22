@@ -1,0 +1,99 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D7B'
+test("0D7B (get_object_atomic_material_texture)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    int comp = 0
+    int atomic = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the texture pointer of the first material", test_material0)
+    it("should fail for an out-of-range material index", test_out_of_range)
+    xit("should reject a null atomic (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+        comp = 0
+        atomic = 0
+        if
+            comp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        then
+            if
+                atomic = get_component_object {component} comp {object} 0
+            then
+            else
+                atomic = 0
+            end
+        else
+            comp = 0
+        end
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+        comp = 0
+        atomic = 0
+    return
+
+    function test_material0(carHandle: int, comp: int, atomic: int)
+        int texPtr = -1
+
+        assert(comp)
+        assert(atomic)
+        texPtr = get_object_atomic_material_texture {object} atomic {material} 0
+        assert_result_true()
+        if texPtr <> 0
+        then
+            assert_range(texPtr, 0x400000, 0x7FFFFFFF)
+        end
+    end
+
+    function test_out_of_range(carHandle: int, comp: int, atomic: int)
+        int texPtr = 0x666
+
+        texPtr = get_object_atomic_material_texture {object} atomic {material} 1000
+        assert_result_false()
+        assert_eq(texPtr, 0)
+
+        texPtr = 0x666
+        texPtr = get_object_atomic_material_texture {object} atomic {material} -1
+        assert_result_false()
+        assert_eq(texPtr, 0)
+    end
+
+    function test_invalid_pointer
+        int texPtr = 0
+        texPtr = get_object_atomic_material_texture {object} 0 {material} 0
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

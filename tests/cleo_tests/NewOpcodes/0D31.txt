@@ -1,0 +1,58 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D31'
+test("0D31 (get_bone_offset)", tests)
+terminate_this_custom_script
+
+function tests
+    int bone = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return a readable offset vector for a character bone", test_offset)
+    it("should return the same pointer on repeated calls", test_stable)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        bone = 0
+        if
+            bone = get_char_bone {char} $scplayer {bone} "Head"
+        then
+        else
+            bone = 0
+        end
+    return
+
+    :cleanup
+        bone = 0
+    return
+
+    function test_offset(bone: int)
+        int offset = 0
+        float x = 0.0
+        float y = 0.0
+        float z = 0.0
+
+        assert(bone)
+        offset = get_bone_offset {bone} bone
+        assert_ptr(offset)
+        x, y, z = get_vector_elements {vector} offset
+        assert_rangef(x, -1000.0, 1000.0)
+        assert_rangef(y, -1000.0, 1000.0)
+        assert_rangef(z, -1000.0, 1000.0)
+    end
+
+    function test_stable(bone: int)
+        int first = 0
+        int second = 0
+        first = get_bone_offset {bone} bone
+        second = get_bone_offset {bone} bone
+        assert_ptr(first)
+        assert_eq(first, second)
+    end
+end
