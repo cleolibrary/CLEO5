@@ -16,14 +16,10 @@ namespace CLEO
 
     OpcodeResult CCustomOpcodeSystem::OnOpcodeFinished(CRunningScript* thread, OpcodeResult result)
     {
-        // execute registered callbacks
-        OpcodeResult callbackResult = OR_NONE;
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptOpcodeProcessAfter))
-        {
-            typedef OpcodeResult WINAPI callback(CRunningScript*, DWORD, OpcodeResult);
-            auto res       = ((callback*)func)(thread, CCustomOpcodeSystem::lastOpcode, result);
-            callbackResult = std::max(res, callbackResult); // store result with highest value from all callbacks
-        }
+        // execute registered listeners
+        OpcodeResult callbackResult = CleoInstance.Callbacks.Call<OpcodeResult, OR_NONE>(
+            eHandlerId::AfterOpcodeExecuted, thread, (DWORD)CCustomOpcodeSystem::lastOpcode, result
+        );
         thread->bIsProcessing = false; // opcode processing ended
         return (callbackResult != OR_NONE) ? callbackResult : result;
     }
@@ -65,15 +61,12 @@ namespace CLEO
             }
         }
 
-        // execute registered callbacks
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptOpcodeProcessBefore))
+        // execute registered listeners and handlers
+        OpcodeResult callbackResult =
+            CleoInstance.Callbacks.Call<OpcodeResult, OR_NONE>(eHandlerId::BeforeOpcodeExecuted, thread, (DWORD)opcode);
+        if (callbackResult != OR_NONE)
         {
-            typedef OpcodeResult WINAPI callback(CRunningScript*, DWORD);
-
-            if (auto result = ((callback*)func)(thread, opcode); result != OR_NONE)
-            {
-                return OnOpcodeFinished(thread, result); // command processed by callback, done
-            }
+            return OnOpcodeFinished(thread, callbackResult); // command processed by callback, done
         }
 
         if (opcode > Opcode_Max)
@@ -169,7 +162,7 @@ namespace CLEO
     {
         TRACE("Cleaning up script data...");
 
-        CleoInstance.CallCallbacks(eCallbackId::ScriptsFinalize);
+        CleoInstance.Callbacks.Call(eListenerId::AfterScriptsUnloaded);
 
         // clean up after opcode_0AB1
         ScmFunction::Clear();

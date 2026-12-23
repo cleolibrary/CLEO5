@@ -47,12 +47,12 @@ namespace CLEO
 
         void WINAPI CLEO_RegisterCallback(eCallbackId id, void* func)
         {
-            CleoInstance.AddCallback(id, func);
+            CleoInstance.Callbacks.Add(id, func);
         }
 
         void WINAPI CLEO_UnregisterCallback(eCallbackId id, void* func)
         {
-            CleoInstance.RemoveCallback(id, func);
+            CleoInstance.Callbacks.Remove(id, func);
         }
 
         void WINAPI CLEO_AddScriptDeleteDelegate(FuncScriptDeleteDelegateT func)

@@ -161,10 +161,6 @@ void CDebug::Trace(CLEO::eLogLevel level, const char* msg)
     // running callbacks after the mutex is released to avoid the deadlock
     if (CleoInstance.IsStarted())
     {
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::Log))
-        {
-            typedef void WINAPI callback(eLogLevel, const char*);
-            ((callback*)func)(level, msg);
-        }
+        CleoInstance.Callbacks.Call(eListenerId::AfterMessageLogged, level, msg);
     }
 }

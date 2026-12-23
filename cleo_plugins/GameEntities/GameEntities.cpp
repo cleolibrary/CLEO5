@@ -39,12 +39,12 @@ class GameEntities
         CLEO_RegisterOpcode(0x0AE3, opcode_0AE3); // get_random_object_in_sphere_no_save_recursive
 
         // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::ScriptsFinalize, OnScriptsFinalize);
+        RegisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
     }
 
-    ~GameEntities() { CLEO_UnregisterCallback(eCallbackId::ScriptsFinalize, OnScriptsFinalize); }
+    ~GameEntities() { UnregisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded); }
 
-    static void __stdcall OnScriptsFinalize()
+    static void __stdcall OnAfterScriptsUnloaded()
     {
         Instance.charSearchState.clear();
         Instance.carSearchState.clear();

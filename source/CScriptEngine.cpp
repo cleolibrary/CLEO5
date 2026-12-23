@@ -14,6 +14,15 @@ namespace CLEO
             return nullptr;
         }
 
+        bool handled =
+            CleoInstance.Callbacks.Call<bool, false>(eHandlerId::BeforeOpcodeStringParamRead, thread, buff, buffLen);
+
+        if (handled)
+        {
+            CleoInstance.OpcodeSystem.handledParamCount++;
+            return buff;
+        }
+
         auto paramType = thread->PeekDataType();
         auto arrayType = thread->PeekArrayType();
         auto isVariableInt =
@@ -200,11 +209,7 @@ namespace CLEO
         DrawScriptText_Orig(beforeFade);
 
         // run registered callbacks
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptDraw))
-        {
-            typedef void WINAPI callback(bool);
-            ((callback*)func)(beforeFade != 0);
-        }
+        CleoInstance.Callbacks.Call(eListenerId::AfterScriptTextDrawn, beforeFade != 0);
     }
 
     void __fastcall CScriptEngine::HOOK_CRunningScriptInit(CLEO::CRunningScript* thread)
@@ -257,31 +262,22 @@ namespace CLEO
         // Skip suspended scripts
         if (pScript->WakeTime == Suspended_Wake_Time) return;
 
-        // run registered callbacks
-        bool process = true;
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptProcessBefore))
-        {
-            typedef bool WINAPI callback(CRunningScript*);
-            process = process && ((callback*)func)(pScript);
-        }
+        // run registered listeners and handlers; stops at the first handler returning true
+        const bool skipped = CleoInstance.Callbacks.Call<bool, false>(eHandlerId::BeforeScriptProcessed, pScript);
 
-        if (process)
+        if (!skipped)
         {
             CleoInstance.ScriptEngine.ProcessScript_Orig(pScript);
         }
 
-        // run registered callbacks
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptProcessAfter))
-        {
-            typedef void WINAPI callback(CRunningScript*);
-            ((callback*)func)(pScript);
-        }
+        // run registered listeners
+        CleoInstance.Callbacks.Call(eListenerId::AfterScriptProcessed, pScript);
     }
 
     void __cdecl CScriptEngine::HOOK_SaveScmData()
     {
         const int saveSlot = FrontEndMenuManager.m_nSelectedSaveGame;
-        CleoInstance.CallCallbacks(eCallbackId::BeforeSave, (DWORD)saveSlot);
+        CleoInstance.Callbacks.Call(eListenerId::BeforeGameSaved, (DWORD)saveSlot);
 
         TRACE("Saving scripts save data...");
         CleoInstance.ScriptEngine.SaveState();
@@ -289,7 +285,7 @@ namespace CLEO
         CleoInstance.ScriptEngine.SaveScmData_Orig();
         CleoInstance.ScriptEngine.ReregisterAllCustomScripts();
 
-        CleoInstance.CallCallbacks(eCallbackId::AfterSave, (DWORD)saveSlot);
+        CleoInstance.Callbacks.Call(eListenerId::AfterGameSaved, (DWORD)saveSlot);
     }
 
     void CScriptEngine::Inject(CCodeInjector& inj)
@@ -876,12 +872,8 @@ namespace CLEO
         cs->AddScriptToList((CRunningScript**)&CTheScripts::pActiveScripts);
         cs->SetActive(true);
 
-        // run registered callbacks
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptRegister))
-        {
-            typedef void WINAPI callback(CCustomScript*);
-            ((callback*)func)(cs);
-        }
+        // run registered listeners
+        CleoInstance.Callbacks.Call(eListenerId::AfterScriptRegistered, cs);
     }
 
     static void ReleaseScmFunctions(CRunningScript* script)
@@ -940,12 +932,8 @@ namespace CLEO
 
     void CScriptEngine::RemoveCustomScript(CCustomScript* cs)
     {
-        // run registered callbacks
-        for (void* func : CleoInstance.GetCallbacks(eCallbackId::ScriptUnregister))
-        {
-            typedef void WINAPI callback(CCustomScript*);
-            ((callback*)func)(cs);
-        }
+        // run registered listeners
+        CleoInstance.Callbacks.Call(eListenerId::BeforeScriptUnregistered, cs);
 
         // detach this script from the parent
         if (cs->m_parentScript != nullptr)

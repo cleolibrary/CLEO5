@@ -67,36 +67,36 @@ class Audio
         CLEO_RegisterOpcode(0x250B, opcode_250B); // get_audio_stream_progress_seconds
         CLEO_RegisterOpcode(0x250C, opcode_250C); // set_audio_stream_progress_seconds
 
-        // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_RegisterCallback(eCallbackId::GameProcessAfter, OnGameProcessAfter);
-        CLEO_RegisterCallback(eCallbackId::GameEnd, OnGameEnd);
-        CLEO_RegisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
-        CLEO_RegisterCallback(eCallbackId::MainWindowFocus, OnMainWindowFocus);
+        // register event listeners
+        RegisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        RegisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
+        RegisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded);
+        RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
+        RegisterListener(eListenerId::AfterWindowFocusChanged, OnAfterWindowFocusChanged);
     }
 
     ~Audio()
     {
-        CLEO_UnregisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_UnregisterCallback(eCallbackId::GameProcessAfter, OnGameProcessAfter);
-        CLEO_UnregisterCallback(eCallbackId::GameEnd, OnGameEnd);
-        CLEO_UnregisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
-        CLEO_UnregisterCallback(eCallbackId::MainWindowFocus, OnMainWindowFocus);
+        UnregisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        UnregisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
+        UnregisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded);
+        UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
+        UnregisterListener(eListenerId::AfterWindowFocusChanged, OnAfterWindowFocusChanged);
     }
 
-    static void __stdcall OnGameBegin(DWORD saveSlot) { soundSystem.Init(); }
+    static void __stdcall OnAfterGameStarted(DWORD saveSlot) { soundSystem.Init(); }
 
-    static void __stdcall OnGameProcessAfter() { soundSystem.Process(); }
+    static void __stdcall OnAfterGameProcessed() { soundSystem.Process(); }
 
-    static void __stdcall OnGameEnd() { soundSystem.Clear(); }
+    static void __stdcall OnBeforeGameEnded() { soundSystem.Clear(); }
 
-    static void __stdcall OnDrawingFinished()
+    static void __stdcall OnBeforeFramePresented()
     {
         if (CTimer::m_UserPause) // main menu visible
             soundSystem.Process();
     }
 
-    static void __stdcall OnMainWindowFocus(bool active)
+    static void __stdcall OnAfterWindowFocusChanged(bool active)
     {
         if (active)
             soundSystem.Resume();

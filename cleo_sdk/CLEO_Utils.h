@@ -18,6 +18,27 @@ namespace CLEO
     // Set by TrySuspendScript and preserved across save/load.
     constexpr DWORD Suspended_Wake_Time = 0xFFFFFFFF;
 
+    // Typed callback registration wrappers. Listeners observe events; handlers act on them.
+    inline void RegisterListener(eListenerId id, void* func)
+    {
+        CLEO_RegisterCallback(static_cast<eCallbackId>(id), func);
+    }
+
+    inline void UnregisterListener(eListenerId id, void* func)
+    {
+        CLEO_UnregisterCallback(static_cast<eCallbackId>(id), func);
+    }
+
+    inline void RegisterHandler(eHandlerId id, void* func)
+    {
+        CLEO_RegisterCallback(static_cast<eCallbackId>(id), func);
+    }
+
+    inline void UnregisterHandler(eHandlerId id, void* func)
+    {
+        CLEO_UnregisterCallback(static_cast<eCallbackId>(id), func);
+    }
+
     static bool IsLegacyScript(CLEO::CRunningScript* script)
     {
         return CLEO_GetScriptVersion(script) < CLEO_VER_5;

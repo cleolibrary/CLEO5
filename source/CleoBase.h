@@ -10,6 +10,7 @@
 #include "CCustomOpcodeSystem.h"
 #include "OpcodeInfoDatabase.h"
 #include "CConfigManager.h"
+#include "CCallbackManager.h"
 
 namespace CLEO
 {
@@ -40,12 +41,7 @@ namespace CLEO
 
         bool IsStarted() const { return m_isStarted; }
 
-        void AddCallback(eCallbackId id, void* func);
-        void RemoveCallback(eCallbackId id, void* func);
-        const std::set<void*>& GetCallbacks(eCallbackId id);
-        void CallCallbacks(eCallbackId id);
-        void CallCallbacks(eCallbackId id, DWORD arg);
-        void CallCallbacks(eCallbackId id, const char* arg1, const char* arg2);
+        CCallbackManager Callbacks;
 
         void(__cdecl* OnGameProcess_Orig)() = nullptr;
         static void __cdecl OnGameProcess();
@@ -88,7 +84,6 @@ namespace CLEO
 
       private:
         bool m_isStarted = false;
-        std::map<eCallbackId, std::set<void*>> m_callbacks;
     };
 
     extern CCleoInstance CleoInstance;

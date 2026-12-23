@@ -1,0 +1,83 @@
+{$CLEO .s}
+{$USE input}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name 'BkpDraw'
+test("Text draw state across ScriptProcessBefore veto (breakpoint)", tests)
+terminate_this_custom_script
+
+const SPRITE_PTR_ADDR = 0xA94B68 // CTheScripts::ScriptSprites[0].m_pTexture
+
+function tests
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should keep buffered sprite texture after a non-blocking breakpoint pause", test1)
+    return
+
+    :setup
+        $990 = 0
+    return
+
+    :cleanup
+        $990 = 0
+        emulate_key_release {keyCode} KeyCode.F5
+        emulate_key_release {keyCode} KeyCode.Num5
+        wait {time} 0
+    return
+
+    function test1
+        // emulated keys are ignored while the game window is inactive; fail clearly instead of hanging
+        emulate_key_press {keyCode} KeyCode.Num5
+        wait {time} 0
+        int focused = 0
+        if
+            is_key_pressed {keyCode} KeyCode.Num5
+        then
+            focused = 1
+        end
+        emulate_key_release {keyCode} KeyCode.Num5
+        wait {time} 0
+        assert_true(focused)
+
+        load_texture_dictionary {name} "..\hud"
+        load_sprite {spriteSlot} 1 {textureName} "fist"
+        use_text_commands {state} true
+
+        int sprBefore = read_memory {address} SPRITE_PTR_ADDR {size} 4 {vp} false
+        assert_true(sprBefore)
+
+        // populate this script's buffered drawing state before the pause
+        display_text {offsetLeft} 100.0 {offsetTop} 100.0 {key} 'DEAD'
+        draw_rect {x} 200.0 {y} 200.0 {width} 100.0 {height} 100.0 {r} 255 {g} 0 {b} 0 {a} 255
+        draw_sprite {spriteSlot} 1 {offsetLeft} 300.0 {offsetTop} 300.0 {width} 100.0 {height} 100.0 {r} 255 {g} 255 {b} 255 {a} 255
+
+        // child thread releases the breakpoint with F5
+        $990 = 1
+        int worker = CreateCustomScriptFromLabel(@release_worker)
+        assert_ptr(worker)
+        wait {time} 0
+
+        // DebugUtils' ScriptProcessBefore veto skips Text's ScriptProcessingBegin while
+        // ScriptProcessingEnd still runs; End must not clobber this script's saved state
+        breakpoint false "Text draw state test"
+
+        $990 = 0
+        int sprAfter = read_memory {address} SPRITE_PTR_ADDR {size} 4 {vp} false
+        assert_eq(sprAfter, sprBefore)
+
+        while is_script_running worker
+            wait {time} 0
+        end
+        wait {time} 0
+    end
+end
+
+:release_worker
+while $990 == 1
+    emulate_key_press {keyCode} KeyCode.F5
+    wait {time} 0
+    emulate_key_release {keyCode} KeyCode.F5
+    wait {time} 0
+end
+terminate_this_custom_script

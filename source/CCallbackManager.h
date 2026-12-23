@@ -1,0 +1,230 @@
+#pragma once
+
+#include "../cleo_sdk/CLEO.h"
+#include "../cleo_sdk/CLEO_Utils.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <vector>
+
+namespace CLEO
+{
+    // Owns callback registration, lookup and dispatch.
+    // https://github.com/cleolibrary/CLEO5/wiki/Callback-System
+    class CCallbackManager
+    {
+      public:
+        static constexpr std::size_t CallbackCount = 24;
+
+        void Add(eCallbackId id, void* func)
+        {
+            if (!IsValid(id))
+            {
+                TRACE("Invalid callback id: %d", (int)id);
+                return;
+            }
+            if (func == nullptr)
+            {
+                TRACE("Attempted to register null callback for id %d", (int)id);
+                return;
+            }
+
+            StageOrApply(true, id, func);
+        }
+
+        void Remove(eCallbackId id, void* func)
+        {
+            if (!IsValid(id))
+            {
+                TRACE("Invalid callback id: %d", (int)id);
+                return;
+            }
+            if (func == nullptr)
+            {
+                TRACE("Attempted to unregister null callback for id %d", (int)id);
+                return;
+            }
+
+            StageOrApply(false, id, func);
+        }
+
+        bool Has(eCallbackId id) const { return IsValid(id) && m_hasCallbacks[Index(id)]; }
+
+        // Listener-only event: all listeners are invoked in registration order; return values ignored.
+        template <typename... Args> void Call(eListenerId id, Args... args)
+        {
+            const eCallbackId listenerId = static_cast<eCallbackId>(id);
+            if (!Has(listenerId)) return;
+
+            DispatchScope scope(*this);
+            InvokeListeners(listenerId, args...);
+        }
+
+        // Before* handler event: listeners run first, then the handler chain stops at the first claim.
+        // After* handler events use the specialized overload below.
+        template <typename R, R Default, typename... Args> R Call(eHandlerId id, Args... args)
+        {
+            const eCallbackId handlerId  = static_cast<eCallbackId>(id);
+            const eCallbackId listenerId = PairedListenerId(id);
+
+            if (!Has(handlerId) && !Has(listenerId)) return Default;
+
+            DispatchScope scope(*this);
+            InvokeListeners(listenerId, args...);
+            return InvokeHandlers<R, Default>(handlerId, args...);
+        }
+
+        // AfterOpcodeExecuted: handlers run first and determine the final result; 
+        // listeners then observe that final result.
+        template <typename R, R Default>
+        R Call(eHandlerId id, CRunningScript* pScript, DWORD opcode, OpcodeResult result)
+        {
+            const eCallbackId handlerId  = static_cast<eCallbackId>(id);
+            const eCallbackId listenerId = PairedListenerId(id);
+
+            if (!Has(handlerId) && !Has(listenerId)) return Default;
+
+            DispatchScope scope(*this);
+
+            const R handled     = InvokeHandlers<R, Default>(handlerId, pScript, opcode, result);
+            const R finalResult = (handled != Default) ? handled : static_cast<R>(result);
+            InvokeListeners(listenerId, pScript, opcode, finalResult);
+            return handled;
+        }
+
+      private:
+        struct PendingOp
+        {
+            bool add;
+            eCallbackId id;
+            void* func;
+        };
+
+        struct DispatchScope
+        {
+            explicit DispatchScope(CCallbackManager& manager);
+            ~DispatchScope();
+
+            CCallbackManager& m_manager;
+        };
+
+        static constexpr bool IsValid(eCallbackId id) { return static_cast<std::size_t>(id) < CallbackCount; }
+
+        static constexpr std::size_t Index(eCallbackId id) { return static_cast<std::size_t>(id); }
+
+        static constexpr eCallbackId PairedListenerId(eHandlerId id)
+        {
+            switch (id)
+            {
+            case eHandlerId::BeforeScriptProcessed:
+                return static_cast<eCallbackId>(eListenerId::BeforeScriptProcessed);
+            case eHandlerId::BeforeOpcodeExecuted:
+                return static_cast<eCallbackId>(eListenerId::BeforeOpcodeExecuted);
+            case eHandlerId::AfterOpcodeExecuted:
+                return static_cast<eCallbackId>(eListenerId::AfterOpcodeExecuted);
+            case eHandlerId::BeforeOpcodeStringParamRead:
+                return static_cast<eCallbackId>(eListenerId::BeforeOpcodeStringParamRead);
+            default:
+                return static_cast<eCallbackId>(0);
+            }
+        }
+
+        template <typename... Args> void InvokeListeners(eCallbackId id, Args... args)
+        {
+            if (!Has(id)) return;
+
+            typedef void WINAPI callback(Args...);
+            for (void* func : m_callbacks[Index(id)])
+            {
+                ((callback*)func)(args...);
+            }
+        }
+
+        template <typename R, R Default, typename... Args> R InvokeHandlers(eCallbackId id, Args... args)
+        {
+            if (!Has(id)) return Default;
+
+            typedef R WINAPI callback(Args...);
+            for (void* func : m_callbacks[Index(id)])
+            {
+                R result = ((callback*)func)(args...);
+                if (result != Default) return result;
+            }
+            return Default;
+        }
+
+        void StageOrApply(bool add, eCallbackId id, void* func)
+        {
+            // Preserve ordering with already staged operations, and never mutate
+            // a list that dispatch may currently be iterating.
+            if (m_dispatchDepth > 0 || !m_pending.empty())
+            {
+                m_pending.push_back({add, id, func});
+                return;
+            }
+
+            if (add)
+                ApplyAdd(id, func);
+            else
+                ApplyRemove(id, func);
+        }
+
+        void ApplyPending()
+        {
+            if (m_pending.empty()) return;
+
+            std::vector<PendingOp> pending;
+            pending.swap(m_pending);
+
+            for (const PendingOp& op : pending)
+            {
+                if (op.add)
+                    ApplyAdd(op.id, op.func);
+                else
+                    ApplyRemove(op.id, op.func);
+            }
+        }
+
+        void ApplyAdd(eCallbackId id, void* func)
+        {
+            const auto idx = Index(id);
+            auto& list     = m_callbacks[idx];
+            if (std::find(list.begin(), list.end(), func) == list.end())
+            {
+                list.push_back(func);
+                m_hasCallbacks[idx] = true;
+            }
+        }
+
+        void ApplyRemove(eCallbackId id, void* func)
+        {
+            const auto idx = Index(id);
+            auto& list     = m_callbacks[idx];
+            auto it        = std::find(list.begin(), list.end(), func);
+            if (it != list.end())
+            {
+                list.erase(it);
+            }
+            m_hasCallbacks[idx] = !list.empty();
+        }
+
+        std::array<std::vector<void*>, CallbackCount> m_callbacks;
+        std::array<bool, CallbackCount> m_hasCallbacks{};
+        std::vector<PendingOp> m_pending;
+        int m_dispatchDepth = 0;
+    };
+
+    inline CCallbackManager::DispatchScope::DispatchScope(CCallbackManager& manager) : m_manager(manager)
+    {
+        ++m_manager.m_dispatchDepth;
+    }
+
+    inline CCallbackManager::DispatchScope::~DispatchScope()
+    {
+        if (--m_manager.m_dispatchDepth == 0)
+        {
+            m_manager.ApplyPending();
+        }
+    }
+} // namespace CLEO

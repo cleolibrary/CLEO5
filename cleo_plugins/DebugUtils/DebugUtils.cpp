@@ -66,27 +66,27 @@ class DebugUtils
             CLEO_RegisterOpcode(0x0664, Opcode_PrintFloat);
         }
 
-        // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_RegisterCallback(eCallbackId::Log, OnLog);
-        CLEO_RegisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
-        CLEO_RegisterCallback(eCallbackId::ScriptProcessBefore, OnScriptProcessBefore);
-        CLEO_RegisterCallback(eCallbackId::ScriptOpcodeProcessBefore, OnScriptOpcodeProcessBefore);
-        CLEO_RegisterCallback(eCallbackId::ScriptsFinalize, OnScriptsFinalize);
-        CLEO_RegisterCallback(eCallbackId::GameProcessAfter, OnGameProcessAfter);
-        CLEO_RegisterCallback(eCallbackId::ScriptProcessAfter, OnScriptProcessAfter);
+        // register event listeners and handlers
+        RegisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        RegisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
+        RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
+        RegisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
+        RegisterHandler(eHandlerId::BeforeOpcodeExecuted, OnBeforeOpcodeExecuted);
+        RegisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
+        RegisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
+        RegisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
     }
 
     ~DebugUtils()
     {
-        CLEO_UnregisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_UnregisterCallback(eCallbackId::Log, OnLog);
-        CLEO_UnregisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
-        CLEO_UnregisterCallback(eCallbackId::ScriptProcessBefore, OnScriptProcessBefore);
-        CLEO_UnregisterCallback(eCallbackId::ScriptOpcodeProcessBefore, OnScriptOpcodeProcessBefore);
-        CLEO_UnregisterCallback(eCallbackId::ScriptsFinalize, OnScriptsFinalize);
-        CLEO_UnregisterCallback(eCallbackId::GameProcessAfter, OnGameProcessAfter);
-        CLEO_UnregisterCallback(eCallbackId::ScriptProcessAfter, OnScriptProcessAfter);
+        UnregisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        UnregisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
+        UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
+        UnregisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
+        UnregisterHandler(eHandlerId::BeforeOpcodeExecuted, OnBeforeOpcodeExecuted);
+        UnregisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
+        UnregisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
+        UnregisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
     }
 
     static void SetCurrScript(CLEO::CRunningScript* script)
@@ -101,19 +101,19 @@ class DebugUtils
 
     // ---------------------------------------------- event callbacks -------------------------------------------------
 
-    static void WINAPI OnGameBegin(DWORD saveSlot)
+    static void WINAPI OnAfterGameStarted(DWORD saveSlot)
     {
         screenLog.Clear();
         SetCurrScript(nullptr);
     }
 
-    static void WINAPI OnScriptsFinalize()
+    static void WINAPI OnAfterScriptsUnloaded()
     {
         pausedScripts.clear();
         logFiles.clear(); // close all
     }
 
-    static void WINAPI OnDrawingFinished()
+    static void WINAPI OnBeforeFramePresented()
     {
         // use ingame function as GetKeyState might look like keylogger to some AV software
         auto GTA_GetKeyState = (SHORT(__stdcall*)(int))0x0081E64C;
@@ -196,25 +196,25 @@ class DebugUtils
         }
     }
 
-    static bool WINAPI OnScriptProcessBefore(CRunningScript* thread)
+    static bool WINAPI OnBeforeScriptProcessed(CRunningScript* thread)
     {
         SetCurrScript(thread);
         for (const auto& s : pausedScripts)
         {
             if (s.ptr == thread)
             {
-                return false; // script paused, do not process
+                return true; // script paused, skip processing this script and stop further callbacks
             }
         }
 
-        return true;
+        return false;
     }
 
-    static void WINAPI OnScriptProcessAfter(CRunningScript* pScript) { SetCurrScript(nullptr); }
+    static void WINAPI OnAfterScriptProcessed(CRunningScript* pScript) { SetCurrScript(nullptr); }
 
-    static void WINAPI OnGameProcessAfter() { SetCurrScript(nullptr); }
+    static void WINAPI OnAfterGameProcessed() { SetCurrScript(nullptr); }
 
-    static OpcodeResult WINAPI OnScriptOpcodeProcessBefore(CRunningScript* thread, DWORD opcode)
+    static OpcodeResult WINAPI OnBeforeOpcodeExecuted(CRunningScript* thread, DWORD opcode)
     {
         // check current script
         SetCurrScript(thread);
@@ -265,7 +265,7 @@ class DebugUtils
         return OR_NONE;
     }
 
-    static void WINAPI OnLog(eLogLevel level, const char* msg) { screenLog.Add(level, msg); }
+    static void WINAPI OnAfterMessageLogged(eLogLevel level, const char* msg) { screenLog.Add(level, msg); }
 
     // ---------------------------------------------- opcodes -------------------------------------------------
 

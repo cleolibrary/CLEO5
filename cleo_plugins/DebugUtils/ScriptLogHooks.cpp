@@ -29,9 +29,9 @@ ScriptLog::ScriptLog()
     m_logFilePath += "\\cleo_script.log";
 
     // React to config changes and schedule an update of the logging state at the end of the frame
-    CLEO_RegisterCallback(eCallbackId::ConfigUpdate, callbackConfigUpdate);
+    RegisterListener(eListenerId::AfterConfigChanged, callbackAfterConfigChanged);
     // Apply new state at the end of the frame, when current log buffer is flushed to file
-    CLEO_RegisterCallback(eCallbackId::DrawingFinished, callbackDrawingFinished);
+    RegisterListener(eListenerId::BeforeFramePresented, callbackBeforeFramePresented);
 
     if (state != LoggingState::Disabled)
     {
@@ -50,8 +50,8 @@ ScriptLog::~ScriptLog()
     UninstallConditionHook();
     UnregisterCallbacks();
 
-    CLEO_UnregisterCallback(eCallbackId::DrawingFinished, callbackDrawingFinished);
-    CLEO_UnregisterCallback(eCallbackId::ConfigUpdate, callbackConfigUpdate);
+    UnregisterListener(eListenerId::BeforeFramePresented, callbackBeforeFramePresented);
+    UnregisterListener(eListenerId::AfterConfigChanged, callbackAfterConfigChanged);
 
     if (state == LoggingState::OnCrash && !m_logBuffer.empty())
     {
@@ -66,26 +66,26 @@ ScriptLog::~ScriptLog()
 
 void ScriptLog::RegisterCallbacks()
 {
-    CLEO_RegisterCallback(eCallbackId::GameBegin, (void*)callbackGameBegin);
-    CLEO_RegisterCallback(eCallbackId::GameProcessBefore, (void*)callbackGameProcessBefore);
-    CLEO_RegisterCallback(eCallbackId::GameProcessAfter, (void*)callbackGameProcessAfter);
-    CLEO_RegisterCallback(eCallbackId::ScriptProcessBefore, (void*)callbackScriptProcessBefore);
-    CLEO_RegisterCallback(eCallbackId::ScriptProcessAfter, (void*)callbackScriptProcessAfter);
-    CLEO_RegisterCallback(eCallbackId::ScriptOpcodeProcessBefore, (void*)callbackScriptOpcodeProcessBefore);
-    CLEO_RegisterCallback(eCallbackId::ScriptOpcodeProcessAfter, (void*)callbackScriptOpcodeProcessAfter);
-    CLEO_RegisterCallback(eCallbackId::MainWindowFocus, (void*)callbackMainWindowFocus);
+    RegisterListener(eListenerId::AfterGameStarted, (void*)callbackAfterGameStarted);
+    RegisterListener(eListenerId::BeforeGameProcessed, (void*)callbackBeforeGameProcessed);
+    RegisterListener(eListenerId::AfterGameProcessed, (void*)callbackAfterGameProcessed);
+    RegisterListener(eListenerId::BeforeScriptProcessed, (void*)callbackBeforeScriptProcessed);
+    RegisterListener(eListenerId::AfterScriptProcessed, (void*)callbackAfterScriptProcessed);
+    RegisterListener(eListenerId::BeforeOpcodeExecuted, (void*)callbackBeforeOpcodeExecuted);
+    RegisterListener(eListenerId::AfterOpcodeExecuted, (void*)callbackAfterOpcodeExecuted);
+    RegisterListener(eListenerId::AfterWindowFocusChanged, (void*)callbackAfterWindowFocusChanged);
 }
 
 void ScriptLog::UnregisterCallbacks()
 {
-    CLEO_UnregisterCallback(eCallbackId::GameBegin, (void*)callbackGameBegin);
-    CLEO_UnregisterCallback(eCallbackId::GameProcessBefore, (void*)callbackGameProcessBefore);
-    CLEO_UnregisterCallback(eCallbackId::GameProcessAfter, (void*)callbackGameProcessAfter);
-    CLEO_UnregisterCallback(eCallbackId::ScriptProcessBefore, (void*)callbackScriptProcessBefore);
-    CLEO_UnregisterCallback(eCallbackId::ScriptProcessAfter, (void*)callbackScriptProcessAfter);
-    CLEO_UnregisterCallback(eCallbackId::ScriptOpcodeProcessBefore, (void*)callbackScriptOpcodeProcessBefore);
-    CLEO_UnregisterCallback(eCallbackId::ScriptOpcodeProcessAfter, (void*)callbackScriptOpcodeProcessAfter);
-    CLEO_UnregisterCallback(eCallbackId::MainWindowFocus, (void*)callbackMainWindowFocus);
+    UnregisterListener(eListenerId::AfterGameStarted, (void*)callbackAfterGameStarted);
+    UnregisterListener(eListenerId::BeforeGameProcessed, (void*)callbackBeforeGameProcessed);
+    UnregisterListener(eListenerId::AfterGameProcessed, (void*)callbackAfterGameProcessed);
+    UnregisterListener(eListenerId::BeforeScriptProcessed, (void*)callbackBeforeScriptProcessed);
+    UnregisterListener(eListenerId::AfterScriptProcessed, (void*)callbackAfterScriptProcessed);
+    UnregisterListener(eListenerId::BeforeOpcodeExecuted, (void*)callbackBeforeOpcodeExecuted);
+    UnregisterListener(eListenerId::AfterOpcodeExecuted, (void*)callbackAfterOpcodeExecuted);
+    UnregisterListener(eListenerId::AfterWindowFocusChanged, (void*)callbackAfterWindowFocusChanged);
 }
 
 void ScriptLog::SetState(LoggingState newState)
@@ -153,7 +153,7 @@ ScriptLog::LoggingState ScriptLog::GetConfiguredState()
     }
 }
 
-void ScriptLog::OnConfigUpdate(const char* section, const char* key)
+void ScriptLog::OnAfterConfigChanged(const char* section, const char* key)
 {
     // only our own keys are interesting; nullptr means "reload everything"
     if (section != nullptr && std::strcmp(section, "Plugins") != 0) return;
@@ -179,7 +179,7 @@ void ScriptLog::LoadConfig(bool keepState)
     logOpcodes           = CLEO_GetConfigInt("DebugUtils.ScriptLog.Opcodes", 0) != 0;
 }
 
-void ScriptLog::OnGameBegin(DWORD saveSlot)
+void ScriptLog::OnAfterGameStarted(DWORD saveSlot)
 {
     if (state == LoggingState::Disabled) return;
 
@@ -241,7 +241,7 @@ void ScriptLog::OnGameBegin(DWORD saveSlot)
     LogSeparator();
 }
 
-void ScriptLog::OnGameProcessBefore()
+void ScriptLog::OnBeforeGameProcessed()
 {
     if (state == LoggingState::Disabled) return;
     if (CTimer::m_UserPause || CTimer::m_CodePause) return;
@@ -264,23 +264,22 @@ void ScriptLog::OnGameProcessBefore()
     LogLine("  |");
 }
 
-void ScriptLog::OnGameProcessAfter()
+void ScriptLog::OnAfterGameProcessed()
 {
     SetCurrScript(nullptr);
 }
 
-bool ScriptLog::OnScriptProcessBefore(CLEO::CRunningScript* script)
+void ScriptLog::OnBeforeScriptProcessed(CLEO::CRunningScript* script)
 {
     SetCurrScript(script);
-    return true;
 }
 
-void ScriptLog::OnScriptProcessAfter(CLEO::CRunningScript* script)
+void ScriptLog::OnAfterScriptProcessed(CLEO::CRunningScript* script)
 {
     SetCurrScript(nullptr);
 }
 
-OpcodeResult ScriptLog::OnScriptOpcodeProcessBefore(CLEO::CRunningScript* script, DWORD opcode)
+void ScriptLog::OnBeforeOpcodeExecuted(CLEO::CRunningScript* script, DWORD opcode)
 {
     // late installation: the first traced opcode runs after every ASI (SCRLog included)
     // had its chance to patch UpdateCompareFlag, so our hook stacks on top of it
@@ -288,7 +287,7 @@ OpcodeResult ScriptLog::OnScriptOpcodeProcessBefore(CLEO::CRunningScript* script
 
     SetCurrScript(script);
 
-    if (state == LoggingState::Disabled || !m_currScriptLogging) return OR_NONE;
+    if (state == LoggingState::Disabled || !m_currScriptLogging) return;
 
     m_currCommandReturnParams = nullptr;
     m_conditionResultUpdated  = false;
@@ -343,7 +342,7 @@ OpcodeResult ScriptLog::OnScriptOpcodeProcessBefore(CLEO::CRunningScript* script
         LogAppend("command_");
         LogAppendHex(opcode, 4);
         m_prevCommand = (WORD)opcode;
-        return OR_NONE;
+        return;
     }
 
     // return parameters as "x, y = command ..."
@@ -464,20 +463,17 @@ OpcodeResult ScriptLog::OnScriptOpcodeProcessBefore(CLEO::CRunningScript* script
 
     script->CurrentIP = oriIP; // restore original position
     m_prevCommand     = (WORD)opcode;
-    return OR_NONE;
 }
 
-CLEO::OpcodeResult ScriptLog::OnScriptOpcodeProcessAfter(
-    CLEO::CRunningScript* script, DWORD opcode, CLEO::OpcodeResult result
-)
+void ScriptLog::OnAfterOpcodeExecuted(CLEO::CRunningScript* script, DWORD opcode, CLEO::OpcodeResult _result)
 {
-    if (state == LoggingState::Disabled || !m_currScriptLogging) return result;
+    if (state == LoggingState::Disabled || !m_currScriptLogging) return;
 
     auto command = m_opcodeDatabase.GetCommand((uint16_t)opcode);
     if (!command)
     {
         LogNewLine();
-        return result;
+        return;
     }
 
     bool hasComment    = false;
@@ -546,11 +542,9 @@ CLEO::OpcodeResult ScriptLog::OnScriptOpcodeProcessAfter(
     }
 
     LogNewLine();
-
-    return result;
 }
 
-void ScriptLog::OnDrawingFinished()
+void ScriptLog::OnBeforeFramePresented()
 {
     ApplyPendingState(); // apply deferred state change: sub/unsub
 
@@ -571,7 +565,7 @@ void ScriptLog::OnDrawingFinished()
     }
 }
 
-void ScriptLog::OnMainWindowFocus(bool active)
+void ScriptLog::OnAfterWindowFocusChanged(bool active)
 {
     if (active == false && state == LoggingState::Full)
     {

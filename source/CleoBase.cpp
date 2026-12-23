@@ -13,9 +13,9 @@ namespace CLEO
 
     void __cdecl CCleoInstance::OnGameProcess()
     {
-        CleoInstance.CallCallbacks(eCallbackId::GameProcessBefore);
+        CleoInstance.Callbacks.Call(eListenerId::BeforeGameProcessed);
         CleoInstance.OnGameProcess_Orig();
-        CleoInstance.CallCallbacks(eCallbackId::GameProcessAfter);
+        CleoInstance.Callbacks.Call(eListenerId::AfterGameProcessed);
     }
 
     HWND CCleoInstance::OnCreateMainWnd(HINSTANCE hinst)
@@ -36,11 +36,11 @@ namespace CLEO
         switch (msg)
         {
         case WM_ACTIVATE:
-            CleoInstance.CallCallbacks(eCallbackId::MainWindowFocus, wparam != 0);
+            CleoInstance.Callbacks.Call(eListenerId::AfterWindowFocusChanged, wparam != 0);
             break;
 
         case WM_KILLFOCUS:
-            CleoInstance.CallCallbacks(eCallbackId::MainWindowFocus, false);
+            CleoInstance.Callbacks.Call(eListenerId::AfterWindowFocusChanged, false);
             break;
         }
 
@@ -60,6 +60,7 @@ namespace CLEO
 
     void CCleoInstance::OnScmInit1()
     {
+        CleoInstance.GameEnd();
         CleoInstance.ScmInit1_Orig();
         ReadScriptSpacePointers();
 
@@ -73,29 +74,37 @@ namespace CLEO
 
     void CCleoInstance::OnScmInit2()
     {
-        TRACE("CLEO initialization: Phase 2");
-        CGameVersionManager& gvm = CleoInstance.VersionManager;
-        auto& inj                = CleoInstance.CodeInjector;
+        static bool injected = false;
+        if (!injected)
+        {
+            injected = true;
 
-        inj.InjectFunction(GetScriptStringParam, gaddrof(::CRunningScript::ReadTextLabelFromScript));
+            TRACE("CLEO initialization: Phase 2");
+            CGameVersionManager& gvm = CleoInstance.VersionManager;
+            auto& inj                = CleoInstance.CodeInjector;
 
-        inj.ReplaceFunction(
-            OnDebugDisplayTextBuffer_Idle, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_IDLE),
-            &CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig
-        );
-        inj.ReplaceFunction(
-            OnDebugDisplayTextBuffer_Frontend, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_FRONTEND),
-            &CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig
-        );
-        inj.ReplaceFunction(
-            OnGameProcess, gvm.TranslateMemoryAddress(MA_CALL_GAME_PROCESS), &CleoInstance.OnGameProcess_Orig
-        );
+            inj.InjectFunction(GetScriptStringParam, gaddrof(::CRunningScript::ReadTextLabelFromScript));
+
+            inj.ReplaceFunction(
+                OnDebugDisplayTextBuffer_Idle, gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_IDLE),
+                &CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig
+            );
+            inj.ReplaceFunction(
+                OnDebugDisplayTextBuffer_Frontend,
+                gvm.TranslateMemoryAddress(MA_CALL_DEBUG_DISPLAY_TEXT_BUFFER_FRONTEND),
+                &CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig
+            );
+            inj.ReplaceFunction(
+                OnGameProcess, gvm.TranslateMemoryAddress(MA_CALL_GAME_PROCESS), &CleoInstance.OnGameProcess_Orig
+            );
+        }
 
         CleoInstance.PluginSystem.LogLoadedPlugins();
 
         // re-read User directory path, as it could be modified by PortableGTA.asi
         UpdateUserDirectoryPath();
 
+        CleoInstance.GameEnd();
         CleoInstance.ScmInit2_Orig();
         ReadScriptSpacePointers();
 
@@ -159,14 +168,14 @@ namespace CLEO
 
     void __cdecl CCleoInstance::OnDebugDisplayTextBuffer_Idle()
     {
-        CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig(); // call original
-        CleoInstance.CallCallbacks(eCallbackId::DrawingFinished);  // execute registered callbacks
+        CleoInstance.GameRestartDebugDisplayTextBuffer_IdleOrig();      // call original
+        CleoInstance.Callbacks.Call(eListenerId::BeforeFramePresented); // execute registered listeners
     }
 
     void __cdecl CCleoInstance::OnDebugDisplayTextBuffer_Frontend()
     {
-        CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig(); // call original
-        CleoInstance.CallCallbacks(eCallbackId::DrawingFinished);      // execute registered callbacks
+        CleoInstance.GameRestartDebugDisplayTextBuffer_FrontendOrig();  // call original
+        CleoInstance.Callbacks.Call(eListenerId::BeforeFramePresented); // execute registered listeners
     }
 
     // Creates a directory (together with any missing parent) without ever throwing.
@@ -269,8 +278,8 @@ namespace CLEO
             TRACE(" DebugUtils.ScriptLog.Enabled = 0");
         }
 
-        // execute registered callbacks
-        CleoInstance.CallCallbacks(eCallbackId::GameBegin, saveSlot);
+        // execute registered listeners
+        CleoInstance.Callbacks.Call(eListenerId::AfterGameStarted, (DWORD)saveSlot);
     }
 
     void CCleoInstance::GameEnd()
@@ -279,58 +288,16 @@ namespace CLEO
         m_bGameInProgress = false;
 
         TRACE("Ending current game session");
-        CleoInstance.CallCallbacks(eCallbackId::GameEnd); // execute registered callbacks
+        CleoInstance.Callbacks.Call(eListenerId::BeforeGameEnded); // execute registered listeners
         ScriptEngine.GameEnd();
         OpcodeSystem.GameEnd();
 
         saveSlot = -1;
     }
 
-    void CCleoInstance::AddCallback(eCallbackId id, void* func)
-    {
-        m_callbacks[id].insert(func);
-    }
-
-    void CCleoInstance::RemoveCallback(eCallbackId id, void* func)
-    {
-        m_callbacks[id].erase(func);
-    }
-
-    const std::set<void*>& CCleoInstance::GetCallbacks(eCallbackId id)
-    {
-        return m_callbacks[id];
-    }
-
-    void CCleoInstance::CallCallbacks(eCallbackId id)
-    {
-        for (void* func : GetCallbacks(id))
-        {
-            typedef void WINAPI callback(void);
-            ((callback*)func)();
-        }
-    }
-
-    void CCleoInstance::CallCallbacks(eCallbackId id, DWORD arg)
-    {
-        for (void* func : GetCallbacks(id))
-        {
-            typedef void WINAPI callback(DWORD);
-            ((callback*)func)(arg);
-        }
-    }
-
-    void CCleoInstance::CallCallbacks(eCallbackId id, const char* arg1, const char* arg2)
-    {
-        for (void* func : GetCallbacks(id))
-        {
-            typedef void WINAPI callback(const char*, const char*);
-            ((callback*)func)(arg1, arg2);
-        }
-    }
-
     void NotifyConfigChanged(const char* section, const char* key)
     {
-        CleoInstance.CallCallbacks(eCallbackId::ConfigUpdate, section, key);
+        CleoInstance.Callbacks.Call(eListenerId::AfterConfigChanged, section, key);
     }
 
     void WINAPI CLEO_ResolvePath(CLEO::CRunningScript* thread, char* inOutPath, DWORD pathMaxLen)
