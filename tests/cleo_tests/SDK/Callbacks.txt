@@ -9,10 +9,12 @@ terminate_this_custom_script
 const L_BEFORE_GAME_PROCESSED = 1
 const L_AFTER_SCRIPT_REGISTERED = 5
 const L_BEFORE_SCRIPT_UNREGISTERED = 6
+const L_AFTER_SCRIPT_TEXT_DRAWN = 10
 const L_BEFORE_FRAME_PRESENTED = 11
 const L_AFTER_MESSAGE_LOGGED = 12
 const L_AFTER_GAME_PROCESSED = 14
 const L_AFTER_SCRIPT_PROCESSED = 15
+const L_AFTER_CONFIG_CHANGED = 16
 const L_BEFORE_SCRIPT_PROCESSED = 20
 const L_BEFORE_OPCODE_EXECUTED = 21
 const L_AFTER_OPCODE_EXECUTED = 22
@@ -29,6 +31,7 @@ const TRIGGER_OPCODE = 0x010C
 
 const OR_NONE_VALUE = -2
 const OR_INTERRUPT_VALUE = 1
+const CONFIG_TEST_KEY = "DebugUtils.Limits.Command"
 
 function tests
     before_each(@setup)
@@ -40,15 +43,29 @@ function tests
     it("should order BeforeOpcodeExecuted listeners and handlers", test_before_opcode_executed)
     it("should order AfterOpcodeExecuted handlers and listeners", test_after_opcode_executed)
     it("should dispatch BeforeOpcodeStringParamRead listener and handler", test_opcode_string_param_read)
+    it("should apply self-unregistration after dispatch", test_self_unregister_during_dispatch)
+    it("should apply registration during dispatch after it returns", test_register_during_dispatch)
+    it("should apply unregistration of another callback after dispatch", test_unregister_during_dispatch)
+    it("should stage nested dispatch mutations until outermost returns", test_nested_dispatch_staged_mutations)
+    it("should suppress same-event re-entrant dispatch", test_same_event_reentrancy)
+    it("should deliver nested different-event dispatch", test_cross_event_nested_dispatch)
+    it("should deduplicate and ignore invalid registrations", test_registration_edge_cases)
+    it("should invoke BeforeOpcodeExecuted callbacks in order", test_event_ordering_before)
+    it("should invoke AfterOpcodeExecuted callbacks in order", test_event_ordering_after)
+    it("should let string param handler claim and advance the argument", test_string_param_claim)
+    it("should dispatch AfterConfigChanged", test_config_changed_event)
+    it("should dispatch AfterScriptTextDrawn", test_script_text_drawn_event)
     return
 
     :setup
         PatchCallbackAddresses()
         CleanupCallbacks()
+        SaveConfigTestKey()
     return
 
     :cleanup
         CleanupCallbacks()
+        RestoreConfigTestKey()
     return
 
     function test_listener_events
@@ -320,6 +337,7 @@ function tests
         RegisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fnHandler)
 
         debug_on
+        int lineCounter = CreateLineCounter("callback string param")
         trace "callback string param"
 
         int listenerCount = GetVar(stListener, 1)
@@ -338,6 +356,448 @@ function tests
 
         UnregisterCB(L_BEFORE_OPCODE_STRING_PARAM_READ, fnListener)
         UnregisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fnHandler)
+        assert_line_added(lineCounter)
+    end
+
+    function test_self_unregister_during_dispatch
+        int fnA = get_label_pointer @cb_mutator_a
+        int stA = get_label_pointer @buf_mutator_a
+        int unregFn = FindCleoExport("_CLEO_UnregisterCallback@8")
+        assert_ptr(unregFn)
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 2, unregFn)
+        SetVar(stA, 3, L_AFTER_MESSAGE_LOGGED)
+        SetVar(stA, 5, fnA)
+
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback self unregister"
+        int firstCount = GetVar(stA, 0)
+        trace "callback self unregister second"
+        int secondCount = GetVar(stA, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+
+        assert_eq(firstCount, 1)
+        assert_eq(secondCount, 1)
+    end
+
+    function test_register_during_dispatch
+        int fnA = get_label_pointer @cb_mutator_a
+        int fnB = get_label_pointer @cb_mutator_b
+        int stA = get_label_pointer @buf_mutator_a
+        int stB = get_label_pointer @buf_mutator_b
+        int regFn = FindCleoExport("_CLEO_RegisterCallback@8")
+        assert_ptr(regFn)
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 1, regFn)
+        SetVar(stA, 3, L_AFTER_MESSAGE_LOGGED)
+        SetVar(stA, 4, fnB)
+        SetVar(stB, 0, 0)
+
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback register during dispatch"
+        int firstACount = GetVar(stA, 0)
+        int firstBCount = GetVar(stB, 0)
+        trace "callback register during dispatch second"
+        int secondACount = GetVar(stA, 0)
+        int secondBCount = GetVar(stB, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnB)
+
+        assert_eq(firstACount, 1)
+        assert_eq(firstBCount, 0)
+        assert_eq(secondACount, 2)
+        assert_eq(secondBCount, 1)
+    end
+
+    function test_unregister_during_dispatch
+        int fnA = get_label_pointer @cb_mutator_a
+        int fnB = get_label_pointer @cb_mutator_b
+        int stA = get_label_pointer @buf_mutator_a
+        int stB = get_label_pointer @buf_mutator_b
+        int unregFn = FindCleoExport("_CLEO_UnregisterCallback@8")
+        assert_ptr(unregFn)
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 2, unregFn)
+        SetVar(stA, 3, L_AFTER_MESSAGE_LOGGED)
+        SetVar(stA, 5, fnB)
+        SetVar(stB, 0, 0)
+
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnB)
+        trace "callback unregister during dispatch"
+        int firstACount = GetVar(stA, 0)
+        int firstBCount = GetVar(stB, 0)
+        trace "callback unregister during dispatch second"
+        int secondACount = GetVar(stA, 0)
+        int secondBCount = GetVar(stB, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+
+        assert_eq(firstACount, 1)
+        assert_eq(firstBCount, 1)
+        assert_eq(secondACount, 2)
+        assert_eq(secondBCount, 1)
+    end
+
+    function test_nested_dispatch_staged_mutations
+        int fnA = get_label_pointer @cb_mutator_a
+        int fnB = get_label_pointer @cb_mutator_b
+        int fnListener = get_label_pointer @cb_listener_twoargs
+        int stA = get_label_pointer @buf_mutator_a
+        int stB = get_label_pointer @buf_mutator_b
+        int stListener = get_label_pointer @buf_listener_twoargs
+        int regFn = FindCleoExport("_CLEO_RegisterCallback@8")
+        int logFn = FindCleoExport("_CLEO_Log@8")
+        assert_ptr(regFn)
+        assert_ptr(logFn)
+        int stConfig = get_label_pointer @buf_config_test
+        int original = GetVar(stConfig, 0)
+        int newValue = original + 1
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 1, regFn)
+        SetVar(stA, 3, L_AFTER_MESSAGE_LOGGED)
+        SetVar(stA, 4, fnB)
+        SetVar(stA, 6, logFn)
+        SetVar(stA, 8, 1) // eLogLevel::Debug
+        int msg = stA + 64
+        SetVar(stA, 7, msg)
+        string_format {result} msg {format} "%s" {args} "callback nested mutation"
+        SetVar(stB, 0, 0)
+        SetVar(stListener, 0, 0)
+        SetVar(stListener, 1, 0)
+        SetVar(stListener, 2, 0)
+
+        RegisterCB(L_AFTER_CONFIG_CHANGED, fnA)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnListener)
+
+        CLEO_SetConfigInt(CONFIG_TEST_KEY, newValue)
+
+        int aCount = GetVar(stA, 0)
+        int nestedListenerCount = GetVar(stListener, 0)
+        int bCountDuringNested = GetVar(stB, 0)
+        int actualNestedMsg = stListener + 8
+        assert_eqs(actualNestedMsg, "callback nested mutation")
+
+        trace "callback after nested dispatch"
+
+        int bCountAfter = GetVar(stB, 0)
+        int listenerCountAfter = GetVar(stListener, 0)
+
+        UnregisterCB(L_AFTER_CONFIG_CHANGED, fnA)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnListener)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnB)
+
+        assert_eq(aCount, 1)
+        assert_eq(nestedListenerCount, 1)
+        assert_eq(bCountDuringNested, 0)
+        assert_eq(bCountAfter, 1)
+        assert_eq(listenerCountAfter, 2)
+    end
+
+    function test_same_event_reentrancy
+        int fnA = get_label_pointer @cb_mutator_a
+        int stA = get_label_pointer @buf_mutator_a
+        int logFn = FindCleoExport("_CLEO_Log@8")
+        assert_ptr(logFn)
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 6, logFn)
+        SetVar(stA, 8, 1) // eLogLevel::Debug
+        int msg = stA + 64
+        SetVar(stA, 7, msg)
+        string_format {result} msg {format} "%s" {args} "callback reentrant nested"
+
+        int lineCounter = CreateLineCounter("callback reentrant nested")
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback reentrant outer"
+        int count = GetVar(stA, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+
+        assert_eq(count, 1)
+        assert_line_added(lineCounter)
+    end
+
+    function test_cross_event_nested_dispatch
+        int fnA = get_label_pointer @cb_mutator_a
+        int fnListener = get_label_pointer @cb_listener_twoargs
+        int stA = get_label_pointer @buf_mutator_a
+        int stListener = get_label_pointer @buf_listener_twoargs
+        int logFn = FindCleoExport("_CLEO_Log@8")
+        assert_ptr(logFn)
+        int stConfig = get_label_pointer @buf_config_test
+        int original = GetVar(stConfig, 0)
+        int newValue = original + 1
+
+        SetVar(stA, 0, 0)
+        SetVar(stA, 6, logFn)
+        SetVar(stA, 8, 1) // eLogLevel::Debug
+        int msg = stA + 64
+        SetVar(stA, 7, msg)
+        string_format {result} msg {format} "%s" {args} "callback cross event"
+        SetVar(stListener, 0, 0)
+        SetVar(stListener, 1, 0)
+        SetVar(stListener, 2, 0)
+
+        RegisterCB(L_AFTER_CONFIG_CHANGED, fnA)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnListener)
+
+        CLEO_SetConfigInt(CONFIG_TEST_KEY, newValue)
+
+        int aCount = GetVar(stA, 0)
+        int listenerCount = GetVar(stListener, 0)
+        int listenerLevel = GetVar(stListener, 1)
+        int actualMsg = stListener + 8
+
+        UnregisterCB(L_AFTER_CONFIG_CHANGED, fnA)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnListener)
+
+        assert_eq(aCount, 1)
+        assert_eq(listenerCount, 1)
+        assert_eq(listenerLevel, 1) // eLogLevel::Debug
+        assert_eqs(actualMsg, "callback cross event")
+    end
+
+    function test_registration_edge_cases
+        int fnA = get_label_pointer @cb_mutator_a
+        int fnB = get_label_pointer @cb_mutator_b
+        int stA = get_label_pointer @buf_mutator_a
+
+        // duplicate registration is ignored; one unregister removes it
+        SetVar(stA, 0, 0)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback duplicate registration"
+        int duplicateCount = GetVar(stA, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback after duplicate unregister"
+        int postUnregisterCount = GetVar(stA, 0)
+
+        // unregistering a missing callback is a no-op
+        SetVar(stA, 0, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnB)
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback after missing unregister"
+        int missingCount = GetVar(stA, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+
+        // invalid IDs and null functions are rejected and logged
+        SetVar(stA, 0, 0)
+        int invalidIdCounter = CreateLineCounter("Invalid callback id: 24")
+        RegisterCB(24, fnA)
+        assert_line_added(invalidIdCounter)
+
+        invalidIdCounter = CreateLineCounter("Invalid callback id: -1")
+        RegisterCB(0xFFFFFFFF, fnA)
+        assert_line_added(invalidIdCounter)
+
+        int invalidUnregCounter = CreateLineCounter("Invalid callback id: 24")
+        UnregisterCB(24, fnA)
+        assert_line_added(invalidUnregCounter)
+
+        int nullRegisterCounter = CreateLineCounter("Attempted to register null callback for id 12")
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, 0)
+        assert_line_added(nullRegisterCounter)
+
+        int nullUnregisterCounter = CreateLineCounter("Attempted to unregister null callback for id 12")
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, 0)
+        assert_line_added(nullUnregisterCounter)
+
+        // valid registration still works
+        RegisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+        trace "callback after invalid registrations"
+        int validCount = GetVar(stA, 0)
+        UnregisterCB(L_AFTER_MESSAGE_LOGGED, fnA)
+
+        assert_eq(duplicateCount, 1)
+        assert_eq(postUnregisterCount, 1)
+        assert_eq(missingCount, 1)
+        assert_eq(validCount, 1)
+    end
+
+    function test_event_ordering_before
+        int seq = get_label_pointer @buf_sequence
+        int me = get_this_script_struct
+        int stL1 = get_label_pointer @buf_marker2_l1
+        int stL2 = get_label_pointer @buf_marker2_l2
+        int stH1 = get_label_pointer @buf_marker2_h1
+        int stH2 = get_label_pointer @buf_marker2_h2
+        int fnL1 = get_label_pointer @cb_marker2_l1
+        int fnL2 = get_label_pointer @cb_marker2_l2
+        int fnH1 = get_label_pointer @cb_marker2_h1
+        int fnH2 = get_label_pointer @cb_marker2_h2
+
+        ConfigureMarker(stL1, seq, me, 0x11)
+        ConfigureMarker(stL2, seq, me, 0x12)
+        ConfigureMarker(stH1, seq, me, 0x21)
+        ConfigureMarker(stH2, seq, me, 0x22)
+
+        RegisterCB(L_BEFORE_OPCODE_EXECUTED, fnL1)
+        RegisterCB(L_BEFORE_OPCODE_EXECUTED, fnL2)
+        RegisterHandler(H_BEFORE_OPCODE_EXECUTED, fnH1)
+        RegisterHandler(H_BEFORE_OPCODE_EXECUTED, fnH2)
+
+        ResetSequence()
+        GIVE_REMOTE_CONTROLLED_CAR_TO_PLAYER
+        int firstCount = GetVar(seq, 0)
+        int firstM1 = GetVar(seq, 1)
+        int firstM2 = GetVar(seq, 2)
+        int firstM3 = GetVar(seq, 3)
+        int firstM4 = GetVar(seq, 4)
+        assert_eq(firstCount, 4)
+        assert_eq(firstM1, 0x11)
+        assert_eq(firstM2, 0x12)
+        assert_eq(firstM3, 0x21)
+        assert_eq(firstM4, 0x22)
+
+        // remove + re-register moves the callback to the end of its role list
+        UnregisterCB(L_BEFORE_OPCODE_EXECUTED, fnL1)
+        RegisterCB(L_BEFORE_OPCODE_EXECUTED, fnL1)
+        ResetSequence()
+        GIVE_REMOTE_CONTROLLED_CAR_TO_PLAYER
+        int secondCount = GetVar(seq, 0)
+        int secondM1 = GetVar(seq, 1)
+        int secondM2 = GetVar(seq, 2)
+        int secondM3 = GetVar(seq, 3)
+        int secondM4 = GetVar(seq, 4)
+
+        UnregisterCB(L_BEFORE_OPCODE_EXECUTED, fnL1)
+        UnregisterCB(L_BEFORE_OPCODE_EXECUTED, fnL2)
+        UnregisterHandler(H_BEFORE_OPCODE_EXECUTED, fnH1)
+        UnregisterHandler(H_BEFORE_OPCODE_EXECUTED, fnH2)
+
+        assert_eq(secondCount, 4)
+        assert_eq(secondM1, 0x12)
+        assert_eq(secondM2, 0x11)
+        assert_eq(secondM3, 0x21)
+        assert_eq(secondM4, 0x22)
+    end
+
+    function test_event_ordering_after
+        int seq = get_label_pointer @buf_sequence
+        int me = get_this_script_struct
+        int stH = get_label_pointer @buf_marker3_h
+        int stL = get_label_pointer @buf_marker3_l
+        int fnH = get_label_pointer @cb_marker3_h
+        int fnL = get_label_pointer @cb_marker3_l
+
+        ConfigureMarker(stH, seq, me, 0x31)
+        ConfigureMarker(stL, seq, me, 0x32)
+
+        RegisterHandler(H_AFTER_OPCODE_EXECUTED, fnH)
+        RegisterCB(L_AFTER_OPCODE_EXECUTED, fnL)
+        ResetSequence()
+        GIVE_REMOTE_CONTROLLED_CAR_TO_PLAYER
+        int count = GetVar(seq, 0)
+        int m1 = GetVar(seq, 1)
+        int m2 = GetVar(seq, 2)
+
+        UnregisterHandler(H_AFTER_OPCODE_EXECUTED, fnH)
+        UnregisterCB(L_AFTER_OPCODE_EXECUTED, fnL)
+
+        assert_eq(count, 2)
+        assert_eq(m1, 0x31)
+        assert_eq(m2, 0x32)
+    end
+
+    function test_string_param_claim
+        int me = get_this_script_struct
+        int seq = get_label_pointer @buf_sequence
+        int fnListener = get_label_pointer @cb_string_order_listener
+        int fnHandler = get_label_pointer @cb_string_claim_handler
+        int stListener = get_label_pointer @buf_string_order_listener
+        int stHandler = get_label_pointer @buf_string_claim_handler
+
+        SetVar(stHandler, 0, me)
+        SetVar(stHandler, 1, 0)
+        SetVar(stHandler, 2, 0)
+        SetVar(stHandler, 3, 0)
+        SetVar(stHandler, 4, 0x42)
+        int replacement = stHandler + 20
+        string_format {result} replacement {format} "%s" {args} "callback handled %d"
+
+        SetVar(stListener, 0, me)
+        SetVar(stListener, 1, 0)
+        SetVar(stListener, 2, 0x41)
+        SetVar(stListener, 3, 0)
+
+        int lineCounter = CreateLineCounter("callback handled 42")
+
+        RegisterCB(L_BEFORE_OPCODE_STRING_PARAM_READ, fnListener)
+        RegisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fnHandler)
+
+        // arm and reset after registration, because registration reads string params
+        SetVar(stHandler, 1, 0)
+        SetVar(stHandler, 2, 1)
+        SetVar(stHandler, 3, seq)
+        SetVar(stHandler, 4, 0x42)
+        SetVar(stListener, 1, seq)
+        SetVar(stListener, 3, 0)
+        ResetSequence()
+        debug_on
+
+        trace {format} "original %d" {args} 42
+
+        int seqCount = GetVar(seq, 0)
+        int seqMarker1 = GetVar(seq, 1)
+        int seqMarker2 = GetVar(seq, 2)
+        int listenerCount = GetVar(stListener, 3)
+        int handlerCount = GetVar(stHandler, 1)
+        int armed = GetVar(stHandler, 2)
+
+        SetVar(stListener, 1, 0)
+        UnregisterCB(L_BEFORE_OPCODE_STRING_PARAM_READ, fnListener)
+        UnregisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fnHandler)
+
+        assert_eq(seqCount, 2)
+        assert_eq(seqMarker1, 0x41)
+        assert_eq(seqMarker2, 0x42)
+        assert_neq(listenerCount, 0)
+        assert_eq(handlerCount, 1)
+        assert_eq(armed, 0)
+        assert_line_added(lineCounter)
+    end
+
+    function test_config_changed_event
+        int fn = get_label_pointer @cb_listener_twoargs
+        int st = get_label_pointer @buf_listener_twoargs
+        int stConfig = get_label_pointer @buf_config_test
+        int original = GetVar(stConfig, 0)
+        int newValue = original + 1
+
+        SetVar(st, 0, 0)
+        SetVar(st, 1, 0)
+        SetVar(st, 2, 0)
+        RegisterCB(L_AFTER_CONFIG_CHANGED, fn)
+        CLEO_SetConfigInt(CONFIG_TEST_KEY, newValue)
+        int count = GetVar(st, 0)
+        int sectionPtr = GetVar(st, 1)
+        int actualKey = st + 8
+        UnregisterCB(L_AFTER_CONFIG_CHANGED, fn)
+
+        assert_neq(count, 0)
+        assert_ptr(sectionPtr)
+        assert_eqs(actualKey, CONFIG_TEST_KEY)
+    end
+
+    function test_script_text_drawn_event
+        int fn = get_label_pointer @cb_script_registered
+        int st = get_label_pointer @buf_script_registered
+
+        SetVar(st, 0, 0)
+        SetVar(st, 1, 2)
+        RegisterCB(L_AFTER_SCRIPT_TEXT_DRAWN, fn)
+        display_text_formatted {offsetLeft} 100.0 {offsetTop} 200.0 {format} "callback draw" {args}
+        wait {time} 0
+        int count = GetVar(st, 0)
+        int beforeFade = GetVar(st, 1)
+        UnregisterCB(L_AFTER_SCRIPT_TEXT_DRAWN, fn)
+        clear_prints
+
+        assert_neq(count, 0)
+        assert_one_of_2(beforeFade, 0, 1)
     end
 
 end
@@ -354,6 +814,38 @@ end
 function SetVar(p: int, slot: int, value: int)
     int offset = slot * 4
     write_memory_with_offset {address} p {offset} offset {size} 4 {value} value
+end
+
+function ClearState(p: int, slots: int)
+    int i = 0
+    while i < slots
+        SetVar(p, i, 0)
+        i++
+    end
+end
+
+function ConfigureMarker(p: int, seq: int, script: int, marker: int)
+    SetVar(p, 0, seq)
+    SetVar(p, 1, marker)
+    SetVar(p, 2, script)
+    SetVar(p, 3, TRIGGER_OPCODE)
+end
+
+function ResetSequence
+    int seq = get_label_pointer @buf_sequence
+    SetVar(seq, 0, 0)
+end
+
+function SaveConfigTestKey
+    int st = get_label_pointer @buf_config_test
+    int original = CLEO_GetConfigInt(CONFIG_TEST_KEY, 2000000)
+    SetVar(st, 0, original)
+end
+
+function RestoreConfigTestKey
+    int st = get_label_pointer @buf_config_test
+    int original = GetVar(st, 0)
+    CLEO_SetConfigInt(CONFIG_TEST_KEY, original)
 end
 
 function PatchCallbackAddress(codeLabel: int, stateLabel: int)
@@ -379,6 +871,16 @@ function PatchCallbackAddresses
     PatchCallbackAddress(@cb_after_opcode_handler_b, @buf_after_opcode_handler_b)
     PatchCallbackAddress(@cb_string_param_listener, @buf_string_param_listener)
     PatchCallbackAddress(@cb_string_param_handler, @buf_string_param_handler)
+    PatchCallbackAddress(@cb_mutator_a, @buf_mutator_a)
+    PatchCallbackAddress(@cb_mutator_b, @buf_mutator_b)
+    PatchCallbackAddress(@cb_marker2_l1, @buf_marker2_l1)
+    PatchCallbackAddress(@cb_marker2_l2, @buf_marker2_l2)
+    PatchCallbackAddress(@cb_marker2_h1, @buf_marker2_h1)
+    PatchCallbackAddress(@cb_marker2_h2, @buf_marker2_h2)
+    PatchCallbackAddress(@cb_marker3_h, @buf_marker3_h)
+    PatchCallbackAddress(@cb_marker3_l, @buf_marker3_l)
+    PatchCallbackAddress(@cb_string_order_listener, @buf_string_order_listener)
+    PatchCallbackAddress(@cb_string_claim_handler, @buf_string_claim_handler)
 end
 
 function CleanupCallbacks
@@ -485,6 +987,58 @@ function CleanupCallbacks
     st = get_label_pointer @buf_string_param_handler
     SetVar(st, 0, 0)
     SetVar(st, 1, 0)
+
+    fn = get_label_pointer @cb_listener_twoargs
+    UnregisterCB(L_AFTER_CONFIG_CHANGED, fn)
+    fn = get_label_pointer @cb_script_registered
+    UnregisterCB(L_AFTER_SCRIPT_TEXT_DRAWN, fn)
+
+    fn = get_label_pointer @cb_mutator_a
+    UnregisterCB(L_AFTER_MESSAGE_LOGGED, fn)
+    UnregisterCB(L_AFTER_CONFIG_CHANGED, fn)
+    st = get_label_pointer @buf_mutator_a
+    ClearState(st, 10)
+    fn = get_label_pointer @cb_mutator_b
+    UnregisterCB(L_AFTER_MESSAGE_LOGGED, fn)
+    UnregisterCB(L_AFTER_CONFIG_CHANGED, fn)
+    st = get_label_pointer @buf_mutator_b
+    ClearState(st, 10)
+
+    fn = get_label_pointer @cb_marker2_l1
+    UnregisterCB(L_BEFORE_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker2_l1
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_marker2_l2
+    UnregisterCB(L_BEFORE_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker2_l2
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_marker2_h1
+    UnregisterHandler(H_BEFORE_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker2_h1
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_marker2_h2
+    UnregisterHandler(H_BEFORE_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker2_h2
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_marker3_h
+    UnregisterHandler(H_AFTER_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker3_h
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_marker3_l
+    UnregisterCB(L_AFTER_OPCODE_EXECUTED, fn)
+    st = get_label_pointer @buf_marker3_l
+    ClearState(st, 4)
+
+    fn = get_label_pointer @cb_string_order_listener
+    UnregisterCB(L_BEFORE_OPCODE_STRING_PARAM_READ, fn)
+    st = get_label_pointer @buf_string_order_listener
+    ClearState(st, 4)
+    fn = get_label_pointer @cb_string_claim_handler
+    UnregisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fn)
+    st = get_label_pointer @buf_string_claim_handler
+    ClearState(st, 5)
+
+    ResetSequence()
 end
 
 // ---------------------------------------------------------------------------
@@ -984,6 +1538,376 @@ hex
     C2 0C 00            // ret 12
 end
 
+// Generic two-arg listener mutator (AfterMessageLogged / AfterConfigChanged).
+// state slots:
+//   0 count, 1 regFn, 2 unregFn, 3 eventId, 4 registerFunc,
+//   5 unregisterFunc, 6 logFn, 7 logMsg, 8 logLevel; logMsg string at +64.
+:cb_mutator_a
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    FF 07               // inc dword ptr [edi+0] (count)
+
+    // if (state.regFn && state.registerFunc) state.regFn(state.eventId, state.registerFunc)
+    8B 47 10            // mov eax, dword ptr [edi+16] (registerFunc)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_reg
+    8B 57 04            // mov edx, dword ptr [edi+4] (regFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_reg
+    50                  // push eax (func)
+    FF 77 0C            // push dword ptr [edi+12] (eventId)
+    FF D2               // call edx (CLEO_RegisterCallback)
+
+    // @skip_reg
+    // if (state.unregFn && state.unregisterFunc) state.unregFn(state.eventId, state.unregisterFunc)
+    8B 47 14            // mov eax, dword ptr [edi+20] (unregisterFunc)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_unreg
+    8B 57 08            // mov edx, dword ptr [edi+8] (unregFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_unreg
+    50                  // push eax (func)
+    FF 77 0C            // push dword ptr [edi+12] (eventId)
+    FF D2               // call edx (CLEO_UnregisterCallback)
+
+    // @skip_unreg
+    // if (state.logFn && state.logMsg) state.logFn(state.logLevel, state.logMsg)
+    8B 47 1C            // mov eax, dword ptr [edi+28] (logMsg)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_log
+    8B 57 18            // mov edx, dword ptr [edi+24] (logFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_log
+    50                  // push eax (msg)
+    FF 77 20            // push dword ptr [edi+32] (logLevel)
+    FF D2               // call edx (CLEO_Log)
+
+    // @skip_log
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+:cb_mutator_b
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    FF 07               // inc dword ptr [edi+0] (count)
+
+    // if (state.regFn && state.registerFunc) state.regFn(state.eventId, state.registerFunc)
+    8B 47 10            // mov eax, dword ptr [edi+16] (registerFunc)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_reg
+    8B 57 04            // mov edx, dword ptr [edi+4] (regFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_reg
+    50                  // push eax (func)
+    FF 77 0C            // push dword ptr [edi+12] (eventId)
+    FF D2               // call edx (CLEO_RegisterCallback)
+
+    // @skip_reg
+    // if (state.unregFn && state.unregisterFunc) state.unregFn(state.eventId, state.unregisterFunc)
+    8B 47 14            // mov eax, dword ptr [edi+20] (unregisterFunc)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_unreg
+    8B 57 08            // mov edx, dword ptr [edi+8] (unregFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_unreg
+    50                  // push eax (func)
+    FF 77 0C            // push dword ptr [edi+12] (eventId)
+    FF D2               // call edx (CLEO_UnregisterCallback)
+
+    // @skip_unreg
+    // if (state.logFn && state.logMsg) state.logFn(state.logLevel, state.logMsg)
+    8B 47 1C            // mov eax, dword ptr [edi+28] (logMsg)
+    85 C0               // test eax, eax
+    74 0D               // jz +13 -> @skip_log
+    8B 57 18            // mov edx, dword ptr [edi+24] (logFn)
+    85 D2               // test edx, edx
+    74 06               // jz +6 -> @skip_log
+    50                  // push eax (msg)
+    FF 77 20            // push dword ptr [edi+32] (logLevel)
+    FF D2               // call edx (CLEO_Log)
+
+    // @skip_log
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+// Two-arg ordering marker (BeforeOpcodeExecuted listener/handler).
+// state slots: 0 sequence ptr, 1 marker, 2 expected script, 3 expected opcode.
+:cb_marker2_l1
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+:cb_marker2_l2
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+:cb_marker2_h1
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+:cb_marker2_h2
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 08 00            // ret 8
+end
+
+// Three-arg ordering marker (AfterOpcodeExecuted listener/handler).
+// state slots: 0 sequence ptr, 1 marker, 2 expected script, 3 expected opcode.
+:cb_marker3_h
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
+:cb_marker3_l
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript || opcode != state.expectedOpcode) goto @skip
+    8B 47 08            // mov eax, dword ptr [edi+8] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 16               // jne +22 -> @skip
+    8B 47 0C            // mov eax, dword ptr [edi+12] (expectedOpcode)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (opcode)
+    75 0D               // jne +13 -> @skip
+
+    // append marker to sequence buffer
+    8B 17               // mov edx, dword ptr [edi+0] (sequence ptr)
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 04            // mov eax, dword ptr [edi+4] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    B8 FE FF FF FF      // mov eax, OR_NONE (-2)
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
+// BeforeOpcodeStringParamRead ordering marker listener.
+// state slots: 0 expected script, 1 sequence ptr, 2 marker, 3 count.
+:cb_string_order_listener
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+
+    // if (pScript != state.expectedScript) goto @skip
+    8B 07               // mov eax, dword ptr [edi+0] (expectedScript)
+    3B 44 24 08         // cmp eax, dword ptr [esp+8] (pScript)
+    75 15               // jne +21 -> @skip
+
+    FF 47 0C            // inc dword ptr [edi+12] (count)
+
+    // if (state.sequence) append marker to sequence buffer
+    8B 57 04            // mov edx, dword ptr [edi+4] (sequence ptr)
+    85 D2               // test edx, edx
+    74 0B               // jz +11 -> @skip
+    8B 0A               // mov ecx, dword ptr [edx] (count)
+    41                  // inc ecx
+    89 0A               // mov dword ptr [edx], ecx
+    8B 47 08            // mov eax, dword ptr [edi+8] (marker)
+    89 04 8A            // mov dword ptr [edx+ecx*4], eax
+
+    // @skip
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
+// BeforeOpcodeStringParamRead claiming handler: manually reads and advances a
+// DT_VARLEN_STRING argument and writes the replacement text into buff.
+// state slots: 0 expected script, 1 count, 2 armed, 3 sequence ptr, 4 marker;
+// replacement C string at +20.
+:cb_string_claim_handler
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (state, patched in setup)
+    53                  // push ebx
+
+    // if (pScript != state.expectedScript || !state.armed) goto @not_handled
+    8B 07               // mov eax, dword ptr [edi+0] (expectedScript)
+    3B 44 24 0C         // cmp eax, dword ptr [esp+12] (pScript)
+    75 67               // jne +103 -> @not_handled
+    83 7F 08 00         // cmp dword ptr [edi+8], 0 (armed)
+    74 61               // jz +97 -> @not_handled
+
+    // only claim DT_VARLEN_STRING arguments
+    8B 54 24 0C         // mov edx, dword ptr [esp+12] (pScript)
+    8B 4A 14            // mov ecx, dword ptr [edx+20] (CurrentIP)
+    80 39 0E            // cmp byte ptr [ecx], 0x0E (DT_VARLEN_STRING)
+    75 55               // jne +85 -> @not_handled
+
+    // count, disarm, and advance past {type, length, text}
+    FF 47 04            // inc dword ptr [edi+4] (count)
+    C7 47 08 00 00 00 00 // mov dword ptr [edi+8], 0 (disarm)
+    0F B6 41 01         // movzx eax, byte ptr [ecx+1] (length)
+    8D 4C 01 02         // lea ecx, [ecx+eax+2] (after string data)
+    89 4A 14            // mov dword ptr [edx+20], ecx (CurrentIP)
+
+    // if (state.sequence) append marker to sequence buffer
+    8B 47 0C            // mov eax, dword ptr [edi+12] (sequence ptr)
+    85 C0               // test eax, eax
+    74 0B               // jz +11 -> @no_seq
+    8B 08               // mov ecx, dword ptr [eax] (count)
+    41                  // inc ecx
+    89 08               // mov dword ptr [eax], ecx
+    8B 5F 10            // mov ebx, dword ptr [edi+16] (marker)
+    89 1C 88            // mov dword ptr [eax+ecx*4], ebx
+
+    // @no_seq
+    // copy replacement text at state+20 into buff, null terminated
+    8B 44 24 10         // mov eax, dword ptr [esp+16] (buff)
+    8D 4F 14            // lea ecx, [edi+20] (replacement)
+    8B 54 24 14         // mov edx, dword ptr [esp+20] (buffLen)
+    85 D2               // test edx, edx
+    7E 15               // jle +21 -> @no_term
+    4A                  // dec edx (reserve one byte for terminator)
+
+    // @copy_loop
+    8A 19               // mov bl, byte ptr [ecx]
+    84 DB               // test bl, bl
+    74 0B               // jz +11 -> @copy_done
+    85 D2               // test edx, edx
+    74 07               // jz +7 -> @copy_done
+    88 18               // mov byte ptr [eax], bl
+    41                  // inc ecx
+    40                  // inc eax
+    4A                  // dec edx
+    EB EF               // jmp -17 -> @copy_loop
+
+    // @copy_done
+    C6 00 00            // mov byte ptr [eax], 0
+
+    // @no_term
+    B8 01 00 00 00      // mov eax, 1 (return true)
+    5B                  // pop ebx
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+
+    // @not_handled
+    31 C0               // xor eax, eax (return false)
+    5B                  // pop ebx
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
 // ---------------------------------------------------------------------------
 // Static callback state buffers (addresses patched into callbacks in setup)
 
@@ -1105,4 +2029,64 @@ end
 hex
     00 00 00 00         // expected script
     00 00 00 00         // count
+end
+
+:buf_mutator_a
+hex
+    00(128)
+end
+
+:buf_mutator_b
+hex
+    00(128)
+end
+
+:buf_marker2_l1
+hex
+    00(16)
+end
+
+:buf_marker2_l2
+hex
+    00(16)
+end
+
+:buf_marker2_h1
+hex
+    00(16)
+end
+
+:buf_marker2_h2
+hex
+    00(16)
+end
+
+:buf_marker3_h
+hex
+    00(16)
+end
+
+:buf_marker3_l
+hex
+    00(16)
+end
+
+:buf_string_order_listener
+hex
+    00(16)
+end
+
+:buf_string_claim_handler
+hex
+    00(128)
+end
+
+:buf_sequence
+hex
+    00(128)
+end
+
+:buf_config_test
+hex
+    00 00 00 00         // saved original value
 end

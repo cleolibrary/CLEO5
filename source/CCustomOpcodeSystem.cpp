@@ -162,8 +162,6 @@ namespace CLEO
     {
         TRACE("Cleaning up script data...");
 
-        CleoInstance.Callbacks.Call(eListenerId::AfterScriptsUnloaded);
-
         // clean up after opcode_0AB1
         ScmFunction::Clear();
     }

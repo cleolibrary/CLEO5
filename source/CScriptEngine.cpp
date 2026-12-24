@@ -14,7 +14,7 @@ namespace CLEO
             return nullptr;
         }
 
-        bool handled =
+        const bool handled =
             CleoInstance.Callbacks.Call<bool, false>(eHandlerId::BeforeOpcodeStringParamRead, thread, buff, buffLen);
 
         if (handled)

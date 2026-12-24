@@ -72,7 +72,7 @@ class DebugUtils
         RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         RegisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
         RegisterHandler(eHandlerId::BeforeOpcodeExecuted, OnBeforeOpcodeExecuted);
-        RegisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
+        RegisterListener(eListenerId::AfterGameEnded, OnAfterGameEnded);
         RegisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
         RegisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
     }
@@ -84,7 +84,7 @@ class DebugUtils
         UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         UnregisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
         UnregisterHandler(eHandlerId::BeforeOpcodeExecuted, OnBeforeOpcodeExecuted);
-        UnregisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
+        UnregisterListener(eListenerId::AfterGameEnded, OnAfterGameEnded);
         UnregisterListener(eListenerId::AfterGameProcessed, OnAfterGameProcessed);
         UnregisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
     }
@@ -107,7 +107,7 @@ class DebugUtils
         SetCurrScript(nullptr);
     }
 
-    static void WINAPI OnAfterScriptsUnloaded()
+    static void WINAPI OnAfterGameEnded()
     {
         pausedScripts.clear();
         logFiles.clear(); // close all

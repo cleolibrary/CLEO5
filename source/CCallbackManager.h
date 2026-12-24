@@ -17,7 +17,7 @@ namespace CLEO
       public:
         static constexpr std::size_t CallbackCount = 24;
 
-        void Add(eCallbackId id, void* func)
+        void Add(DWORD id, void* func)
         {
             if (!IsValid(id))
             {
@@ -33,7 +33,7 @@ namespace CLEO
             StageOrApply(true, id, func);
         }
 
-        void Remove(eCallbackId id, void* func)
+        void Remove(DWORD id, void* func)
         {
             if (!IsValid(id))
             {
@@ -49,15 +49,16 @@ namespace CLEO
             StageOrApply(false, id, func);
         }
 
-        bool Has(eCallbackId id) const { return IsValid(id) && m_hasCallbacks[Index(id)]; }
+        bool Has(DWORD id) const { return IsValid(id) && m_hasCallbacks[Index(id)]; }
 
         // Listener-only event: all listeners are invoked in registration order; return values ignored.
         template <typename... Args> void Call(eListenerId id, Args... args)
         {
-            const eCallbackId listenerId = static_cast<eCallbackId>(id);
+            const DWORD listenerId = static_cast<DWORD>(id);
+            if (IsEventActive(listenerId)) return; // suppress re-entrant same-event dispatch
             if (!Has(listenerId)) return;
 
-            DispatchScope scope(*this);
+            DispatchScope scope(*this, listenerId);
             InvokeListeners(listenerId, args...);
         }
 
@@ -65,27 +66,29 @@ namespace CLEO
         // After* handler events use the specialized overload below.
         template <typename R, R Default, typename... Args> R Call(eHandlerId id, Args... args)
         {
-            const eCallbackId handlerId  = static_cast<eCallbackId>(id);
-            const eCallbackId listenerId = PairedListenerId(id);
+            const DWORD handlerId  = static_cast<DWORD>(id);
+            const DWORD listenerId = PairedListenerId(id);
 
+            if (IsEventActive(listenerId)) return Default; // suppress re-entrant same-event dispatch
             if (!Has(handlerId) && !Has(listenerId)) return Default;
 
-            DispatchScope scope(*this);
+            DispatchScope scope(*this, listenerId);
             InvokeListeners(listenerId, args...);
             return InvokeHandlers<R, Default>(handlerId, args...);
         }
 
-        // AfterOpcodeExecuted: handlers run first and determine the final result; 
+        // AfterOpcodeExecuted: handlers run first and determine the final result;
         // listeners then observe that final result.
         template <typename R, R Default>
         R Call(eHandlerId id, CRunningScript* pScript, DWORD opcode, OpcodeResult result)
         {
-            const eCallbackId handlerId  = static_cast<eCallbackId>(id);
-            const eCallbackId listenerId = PairedListenerId(id);
+            const DWORD handlerId  = static_cast<DWORD>(id);
+            const DWORD listenerId = PairedListenerId(id);
 
+            if (IsEventActive(listenerId)) return Default; // suppress re-entrant same-event dispatch
             if (!Has(handlerId) && !Has(listenerId)) return Default;
 
-            DispatchScope scope(*this);
+            DispatchScope scope(*this, listenerId);
 
             const R handled     = InvokeHandlers<R, Default>(handlerId, pScript, opcode, result);
             const R finalResult = (handled != Default) ? handled : static_cast<R>(result);
@@ -97,40 +100,43 @@ namespace CLEO
         struct PendingOp
         {
             bool add;
-            eCallbackId id;
+            DWORD id;
             void* func;
         };
 
         struct DispatchScope
         {
-            explicit DispatchScope(CCallbackManager& manager);
+            explicit DispatchScope(CCallbackManager& manager, DWORD eventId);
             ~DispatchScope();
 
             CCallbackManager& m_manager;
+            DWORD m_eventId;
         };
 
-        static constexpr bool IsValid(eCallbackId id) { return static_cast<std::size_t>(id) < CallbackCount; }
+        static constexpr bool IsValid(DWORD id) { return static_cast<std::size_t>(id) < CallbackCount; }
 
-        static constexpr std::size_t Index(eCallbackId id) { return static_cast<std::size_t>(id); }
+        static constexpr std::size_t Index(DWORD id) { return static_cast<std::size_t>(id); }
 
-        static constexpr eCallbackId PairedListenerId(eHandlerId id)
+        bool IsEventActive(DWORD eventId) const { return m_activeEvents[Index(eventId)] > 0; }
+
+        static constexpr DWORD PairedListenerId(eHandlerId id)
         {
             switch (id)
             {
             case eHandlerId::BeforeScriptProcessed:
-                return static_cast<eCallbackId>(eListenerId::BeforeScriptProcessed);
+                return static_cast<DWORD>(eListenerId::BeforeScriptProcessed);
             case eHandlerId::BeforeOpcodeExecuted:
-                return static_cast<eCallbackId>(eListenerId::BeforeOpcodeExecuted);
+                return static_cast<DWORD>(eListenerId::BeforeOpcodeExecuted);
             case eHandlerId::AfterOpcodeExecuted:
-                return static_cast<eCallbackId>(eListenerId::AfterOpcodeExecuted);
+                return static_cast<DWORD>(eListenerId::AfterOpcodeExecuted);
             case eHandlerId::BeforeOpcodeStringParamRead:
-                return static_cast<eCallbackId>(eListenerId::BeforeOpcodeStringParamRead);
+                return static_cast<DWORD>(eListenerId::BeforeOpcodeStringParamRead);
             default:
-                return static_cast<eCallbackId>(0);
+                return 0;
             }
         }
 
-        template <typename... Args> void InvokeListeners(eCallbackId id, Args... args)
+        template <typename... Args> void InvokeListeners(DWORD id, Args... args)
         {
             if (!Has(id)) return;
 
@@ -141,7 +147,7 @@ namespace CLEO
             }
         }
 
-        template <typename R, R Default, typename... Args> R InvokeHandlers(eCallbackId id, Args... args)
+        template <typename R, R Default, typename... Args> R InvokeHandlers(DWORD id, Args... args)
         {
             if (!Has(id)) return Default;
 
@@ -154,7 +160,7 @@ namespace CLEO
             return Default;
         }
 
-        void StageOrApply(bool add, eCallbackId id, void* func)
+        void StageOrApply(bool add, DWORD id, void* func)
         {
             // Preserve ordering with already staged operations, and never mutate
             // a list that dispatch may currently be iterating.
@@ -186,7 +192,7 @@ namespace CLEO
             }
         }
 
-        void ApplyAdd(eCallbackId id, void* func)
+        void ApplyAdd(DWORD id, void* func)
         {
             const auto idx = Index(id);
             auto& list     = m_callbacks[idx];
@@ -197,7 +203,7 @@ namespace CLEO
             }
         }
 
-        void ApplyRemove(eCallbackId id, void* func)
+        void ApplyRemove(DWORD id, void* func)
         {
             const auto idx = Index(id);
             auto& list     = m_callbacks[idx];
@@ -211,17 +217,21 @@ namespace CLEO
 
         std::array<std::vector<void*>, CallbackCount> m_callbacks;
         std::array<bool, CallbackCount> m_hasCallbacks{};
+        std::array<int, CallbackCount> m_activeEvents{};
         std::vector<PendingOp> m_pending;
         int m_dispatchDepth = 0;
     };
 
-    inline CCallbackManager::DispatchScope::DispatchScope(CCallbackManager& manager) : m_manager(manager)
+    inline CCallbackManager::DispatchScope::DispatchScope(CCallbackManager& manager, DWORD eventId)
+        : m_manager(manager), m_eventId(eventId)
     {
         ++m_manager.m_dispatchDepth;
+        ++m_manager.m_activeEvents[Index(eventId)];
     }
 
     inline CCallbackManager::DispatchScope::~DispatchScope()
     {
+        --m_manager.m_activeEvents[Index(m_eventId)];
         if (--m_manager.m_dispatchDepth == 0)
         {
             m_manager.ApplyPending();

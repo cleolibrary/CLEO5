@@ -356,83 +356,13 @@ namespace CLEO
     const char DIR_CLEO[]    = "cleo:";    // game\cleo directory
     const char DIR_MODULES[] = "modules:"; // game\cleo\cleo_modules directory
 
-    // Legacy numeric callback IDs accepted by CLEO_RegisterCallback / CLEO_UnregisterCallback.
-    // Prefer eListenerId / eHandlerId with the typed wrappers in CLEO_Utils.h.
-    enum class eCallbackId : DWORD
-    {
-
-        // void WINAPI OnGameBegin(DWORD saveSlot);
-        GameBegin = 0, // game session started. -1 if not started from save
-
-        // void WINAPI OnGameProcessBefore();
-        GameProcessBefore = 1, // called once every frame before game logic processing
-
-        // void WINAPI OnGameProcessAfter();
-        GameProcessAfter = 14, // called once every frame after game logic processing
-
-        // void WINAPI OnGameEnd();
-        GameEnd = 2, // game session ended
-
-        // void WINAPI OnScriptsLoaded();
-        ScriptsLoaded = 3,
-
-        // void WINAPI OnScriptsFinalize();
-        ScriptsFinalize = 4, // called after all scripts has been deleted. Pointers to scripts are no longer valid!
-
-        // void WINAPI OnScriptRegister(CRunningScript* pScript);
-        ScriptRegister = 5, // called after script creation
-
-        // void WINAPI OnScriptUnregister(CRunningScript* pScript);
-        ScriptUnregister = 6, // called before script deletion
-
-        // bool WINAPI OnScriptProcessBefore(CRunningScript* pScript);
-        // Stops at the first callback returning true; later callbacks are skipped for this script
-        ScriptProcessBefore = 7, // return true to skip processing this script and stop calling further callbacks
-
-        // void WINAPI OnScriptProcessAfter(CRunningScript* pScript);
-        ScriptProcessAfter = 15, // called for every script, even when Before callbacks were skipped
-
-        // OpcodeResult WINAPI OnScriptOpcodeProcessBefore(CRunningScript* pScript, DWORD opcode);
-        // Stops at the first callback returning other than OR_NONE; later callbacks are skipped for this
-        ScriptOpcodeProcessBefore = 8, // return other than OR_NONE to signal that opcode was handled in the callback
-
-        // OpcodeResult WINAPI OnScriptOpcodeProcessAfter(CRunningScript* pScript, DWORD opcode, OpcodeResult result);
-        // return other than OR_NONE to overwrite original result; called even when Before callbacks were skipped
-        ScriptOpcodeProcessAfter = 9,
-
-        ScriptDraw = 10, // void WINAPI OnScriptDraw(bool beforeFade);
-
-        // void WINAPI OnDrawingFinished();
-        DrawingFinished = 11, // called after game rendered everything and before presenting screen buffer
-
-        // void OnLog(eLogLevel level, const char* msg);
-        Log = 12,
-
-        // void WINAPI OnMainWindowFocus(bool active);
-        MainWindowFocus = 13, // called when game main window focus changes
-
-        // void WINAPI OnConfigUpdate(const char* section, const char* key);
-        ConfigUpdate = 16,
-
-        // void WINAPI OnSaveBefore(DWORD saveSlot);
-        SaveBefore = 17, // game save is about to be written. saveSlot is 0-based
-
-        // void WINAPI OnSaveAfter(DWORD saveSlot);
-        SaveAfter = 18, // game save has been written. saveSlot is 0-based
-
-        // bool WINAPI OnScriptGetStringParam(CRunningScript* pScript, char* buff, int buffLen);
-        // return true if the callback read the text argument and advanced the script, false to let CLEO read it
-        ScriptGetStringParam = 19,
-    };
-
     // Callback roles and dispatch semantics: https://github.com/cleolibrary/CLEO5/wiki/Callback-System
     enum class eListenerId : DWORD
     {
         AfterGameStarted         = 0, // void WINAPI(DWORD saveSlot)
         BeforeGameProcessed      = 1, // void WINAPI()
         BeforeGameEnded          = 2, // void WINAPI()
-        AfterScriptsLoaded       = 3, // void WINAPI()
-        AfterScriptsUnloaded     = 4, // void WINAPI()
+        AfterGameEnded           = 4, // void WINAPI()
         AfterScriptRegistered    = 5, // void WINAPI(CRunningScript* pScript)
         BeforeScriptUnregistered = 6, // void WINAPI(CRunningScript* pScript)
 
@@ -497,8 +427,8 @@ namespace CLEO
         // call original unhooked opcode handler
         OpcodeResult WINAPI CLEO_CallNativeOpcode(CRunningScript* script, WORD opcode);
 
-        void WINAPI CLEO_RegisterCallback(eCallbackId id, void* func);
-        void WINAPI CLEO_UnregisterCallback(eCallbackId id, void* func);
+        void WINAPI CLEO_RegisterCallback(DWORD id, void* func);
+        void WINAPI CLEO_UnregisterCallback(DWORD id, void* func);
 
         // scripts deletion callback
         typedef void (*FuncScriptDeleteDelegateT)(CRunningScript* script);

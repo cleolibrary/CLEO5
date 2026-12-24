@@ -291,6 +291,7 @@ namespace CLEO
         CleoInstance.Callbacks.Call(eListenerId::BeforeGameEnded); // execute registered listeners
         ScriptEngine.GameEnd();
         OpcodeSystem.GameEnd();
+        CleoInstance.Callbacks.Call(eListenerId::AfterGameEnded); // scripts and script data are cleaned up
 
         saveSlot = -1;
     }

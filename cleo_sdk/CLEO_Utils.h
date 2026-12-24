@@ -21,22 +21,22 @@ namespace CLEO
     // Typed callback registration wrappers. Listeners observe events; handlers act on them.
     inline void RegisterListener(eListenerId id, void* func)
     {
-        CLEO_RegisterCallback(static_cast<eCallbackId>(id), func);
+        CLEO_RegisterCallback(static_cast<DWORD>(id), func);
     }
 
     inline void UnregisterListener(eListenerId id, void* func)
     {
-        CLEO_UnregisterCallback(static_cast<eCallbackId>(id), func);
+        CLEO_UnregisterCallback(static_cast<DWORD>(id), func);
     }
 
     inline void RegisterHandler(eHandlerId id, void* func)
     {
-        CLEO_RegisterCallback(static_cast<eCallbackId>(id), func);
+        CLEO_RegisterCallback(static_cast<DWORD>(id), func);
     }
 
     inline void UnregisterHandler(eHandlerId id, void* func)
     {
-        CLEO_UnregisterCallback(static_cast<eCallbackId>(id), func);
+        CLEO_UnregisterCallback(static_cast<DWORD>(id), func);
     }
 
     static bool IsLegacyScript(CLEO::CRunningScript* script)

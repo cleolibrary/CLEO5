@@ -23,7 +23,7 @@ class FileSystemOperations
     static std::set<DWORD> m_hFiles;
     static std::set<HANDLE> m_hFileSearches;
 
-    static void WINAPI OnAfterScriptsUnloaded()
+    static void WINAPI OnAfterGameEnded()
     {
         // clean up opened files
         for (auto handle : m_hFiles)
@@ -79,10 +79,10 @@ class FileSystemOperations
         CLEO_RegisterOpcode(0x2305, opcode_2305); // get_file_write_time
 
         // register event callbacks
-        RegisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded);
+        RegisterListener(eListenerId::AfterGameEnded, OnAfterGameEnded);
     }
 
-    ~FileSystemOperations() { UnregisterListener(eListenerId::AfterScriptsUnloaded, OnAfterScriptsUnloaded); }
+    ~FileSystemOperations() { UnregisterListener(eListenerId::AfterGameEnded, OnAfterGameEnded); }
 
     // 0A99=1,set_current_directory %1b:userdir/rootdir%
     static OpcodeResult __stdcall opcode_0A99(CRunningScript* thread)
