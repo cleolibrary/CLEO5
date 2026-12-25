@@ -6,6 +6,7 @@ const VAR_SPEC = 3
 const VAR_ASSERT_INDEX = 4
 const VAR_COMPAT = 5
 const VAR_SAVED_STRICT = 6
+const VAR_CLEANUP_CALLED = 7
 
 const CLEO5_COMPAT = 0x05000000
 const CLEO4_COMPAT = 0x04040000
@@ -183,6 +184,7 @@ function _run_spec_with_flags(spec_name: string, callback: int, compat: int, str
     wait 0
     _cleo_tester_write_var(VAR_SPEC, callback)
     _cleo_tester_write_var(VAR_ASSERT_INDEX, 0)
+    _cleo_tester_write_var(VAR_CLEANUP_CALLED, 0)
 
     _set_strict_mode(strict)
     run_spec()
@@ -197,6 +199,7 @@ function _run_spec_with_flags(spec_name: string, callback: int, compat: int, str
 
         inject_offset(@_cleo_tester_before_each, VAR_BEFORE_EACH)
         inject_offset(@_cleo_tester_after_each, VAR_AFTER_EACH)
+        inject_offset(@_cleo_tester_call_after_each, VAR_AFTER_EACH)
         inject_offset(@_cleo_tester_run, VAR_SPEC)
 
         :_cleo_tester_before_each
@@ -206,6 +209,7 @@ function _run_spec_with_flags(spec_name: string, callback: int, compat: int, str
         :_cleo_tester_run
         cleo_call @_cleo_tester_stub {numParams} 32 {params} 0@ 1@ 2@ 3@ 4@ 5@ 6@ 7@ 8@ 9@ 10@ 11@ 12@ 13@ 14@ 15@ 16@ 17@ 18@ 19@ 20@ 21@ 22@ 23@ 24@ 25@ 26@ 27@ 28@ 29@ 30@ 31@
         _restore_current_script_compat()
+        _cleo_tester_write_var(VAR_CLEANUP_CALLED, 1)
 
         :_cleo_tester_after_each
         gosub @_cleo_tester_stub
@@ -259,9 +263,13 @@ end
 :_cleo_tester_stub
 return
 
+:_cleo_tester_call_after_each
+gosub @_cleo_tester_stub
+return
+
 :_cleo_tester_shared_vars
 hex
-    00(28) // 7 variables
+    00(32) // 8 variables
 end
 :_cleo_tester_test_name
 hex

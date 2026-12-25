@@ -103,4 +103,40 @@ function CLEO_SetConfigInt(key: string, value: int): logical
     function SetConfigInt<stdcall>(key: string, value: int): int
 end
 
+/// Registers a callback by numeric id and function pointer
+function RegisterCB(id: int, func: int)
+    if RegisterCallback fn = FindCleoExport("_CLEO_RegisterCallback@8")
+    then
+        fn(id, func)
+    end
+    function RegisterCallback<stdcall>(id: int, func: int)
+end
+
+/// Registers a handler callback (same export, explicit name for tests)
+function RegisterHandler(id: int, func: int)
+    if RegisterCallback fn = FindCleoExport("_CLEO_RegisterCallback@8")
+    then
+        fn(id, func)
+    end
+    function RegisterCallback<stdcall>(id: int, func: int)
+end
+
+/// Unregisters a callback by numeric id and function pointer
+function UnregisterCB(id: int, func: int)
+    if UnregisterCallback fn = FindCleoExport("_CLEO_UnregisterCallback@8")
+    then
+        fn(id, func)
+    end
+    function UnregisterCallback<stdcall>(id: int, func: int)
+end
+
+/// Unregisters a handler callback (same export, explicit name for tests)
+function UnregisterHandler(id: int, func: int)
+    if UnregisterCallback fn = FindCleoExport("_CLEO_UnregisterCallback@8")
+    then
+        fn(id, func)
+    end
+    function UnregisterCallback<stdcall>(id: int, func: int)
+end
+
 :_cleo_exports_skip_fns

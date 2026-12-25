@@ -48,6 +48,7 @@ void ScriptDrawing::ScriptProcessingBegin(CLEO::CRunningScript* script)
 void ScriptDrawing::ScriptProcessingEnd(CLEO::CRunningScript* script)
 {
     if (!script->IsCustom()) return;
+    if (m_currCustomScript != script) return; // not our script, ignore
 
     if (script->IsActive()) m_scriptDrawingStates[script].Store();
     m_globalDrawingState.Apply();

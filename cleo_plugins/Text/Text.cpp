@@ -76,55 +76,57 @@ class Text
         CLEO_RegisterOpcode(0x2608, opcode_2608); // get_text_length
         CLEO_RegisterOpcode(0x2609, opcode_2609); // add_text_label_formatted
 
-        // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_RegisterCallback(eCallbackId::GameProcessBefore, OnGameProcessBefore);
-        CLEO_RegisterCallback(eCallbackId::GameEnd, OnGameEnd);
+        // register event listeners
+        RegisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        RegisterListener(eListenerId::BeforeGameProcessed, OnBeforeGameProcessed);
+        RegisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded);
 
-        CLEO_RegisterCallback(eCallbackId::ScriptProcessBefore, OnScriptBeforeProcess);
-        CLEO_RegisterCallback(eCallbackId::ScriptProcessAfter, OnScriptAfterProcess);
-        CLEO_RegisterCallback(eCallbackId::ScriptUnregister, OnScriptUnregister);
-        CLEO_RegisterCallback(eCallbackId::ScriptDraw, OnScriptDraw);
-        CLEO_RegisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
+        RegisterListener(eListenerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
+        RegisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
+        RegisterListener(eListenerId::BeforeScriptUnregistered, OnBeforeScriptUnregistered);
+        RegisterListener(eListenerId::AfterScriptTextDrawn, OnAfterScriptTextDrawn);
+        RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
     }
 
     ~Text()
     {
-        CLEO_UnregisterCallback(eCallbackId::GameBegin, OnGameBegin);
-        CLEO_UnregisterCallback(eCallbackId::GameProcessBefore, OnGameProcessBefore);
-        CLEO_UnregisterCallback(eCallbackId::GameEnd, OnGameEnd);
+        UnregisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        UnregisterListener(eListenerId::BeforeGameProcessed, OnBeforeGameProcessed);
+        UnregisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded);
 
-        CLEO_UnregisterCallback(eCallbackId::ScriptProcessBefore, OnScriptBeforeProcess);
-        CLEO_UnregisterCallback(eCallbackId::ScriptProcessAfter, OnScriptAfterProcess);
-        CLEO_UnregisterCallback(eCallbackId::ScriptUnregister, OnScriptUnregister);
-        CLEO_UnregisterCallback(eCallbackId::ScriptDraw, OnScriptDraw);
-        CLEO_UnregisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
+        UnregisterListener(eListenerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
+        UnregisterListener(eListenerId::AfterScriptProcessed, OnAfterScriptProcessed);
+        UnregisterListener(eListenerId::BeforeScriptUnregistered, OnBeforeScriptUnregistered);
+        UnregisterListener(eListenerId::AfterScriptTextDrawn, OnAfterScriptTextDrawn);
+        UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
 
         m_patchCTextGet.Apply(); // undo hook
     }
 
-    static void __stdcall OnGameBegin(DWORD saveSlot) { textManager.LoadFxts(); }
+    static void __stdcall OnAfterGameStarted(DWORD saveSlot) { textManager.LoadFxts(); }
 
-    static void __stdcall OnGameProcessBefore() { genericLabelCounter = 0; }
+    static void __stdcall OnBeforeGameProcessed() { genericLabelCounter = 0; }
 
-    static void __stdcall OnGameEnd() { textManager.Clear(); }
+    static void __stdcall OnBeforeGameEnded() { textManager.Clear(); }
 
-    static bool __stdcall OnScriptBeforeProcess(CLEO::CRunningScript* pScript)
+    static void __stdcall OnBeforeScriptProcessed(CLEO::CRunningScript* pScript)
     {
         scriptDrawing.ScriptProcessingBegin(pScript);
-        return true;
     }
 
-    static void __stdcall OnScriptAfterProcess(CLEO::CRunningScript* pScript)
+    static void __stdcall OnAfterScriptProcessed(CLEO::CRunningScript* pScript)
     {
         scriptDrawing.ScriptProcessingEnd(pScript);
     }
 
-    static void __stdcall OnScriptUnregister(CLEO::CRunningScript* pScript) { scriptDrawing.ScriptUnregister(pScript); }
+    static void __stdcall OnBeforeScriptUnregistered(CLEO::CRunningScript* pScript)
+    {
+        scriptDrawing.ScriptUnregister(pScript);
+    }
 
-    static void __stdcall OnScriptDraw(bool beforeFade) { scriptDrawing.Draw(beforeFade); }
+    static void __stdcall OnAfterScriptTextDrawn(bool beforeFade) { scriptDrawing.Draw(beforeFade); }
 
-    static void WINAPI OnDrawingFinished()
+    static void WINAPI OnBeforeFramePresented()
     {
         // late initialization
         if (!instance.m_initialized)

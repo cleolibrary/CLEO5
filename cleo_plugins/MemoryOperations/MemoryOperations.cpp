@@ -78,12 +78,12 @@ class MemoryOperations
         CLEO_RegisterOpcode(0x2408, opcode_2408); // terminate_script
 
         // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::GameEnd, OnGameEnd);
+        RegisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded);
     }
 
-    ~MemoryOperations() { CLEO_UnregisterCallback(eCallbackId::GameEnd, OnGameEnd); }
+    ~MemoryOperations() { UnregisterListener(eListenerId::BeforeGameEnded, OnBeforeGameEnded); }
 
-    static void __stdcall OnGameEnd()
+    static void __stdcall OnBeforeGameEnded()
     {
         // release memory allocations
         TRACE("");

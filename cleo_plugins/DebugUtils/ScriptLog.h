@@ -95,52 +95,53 @@ class ScriptLog
     bool m_conditionResultValue    = false;
     bool m_conditionResultExpected = false;
 
-    void OnGameBegin(DWORD saveSlot);
-    static void __stdcall callbackGameBegin(DWORD saveSlot) { g_Instance->OnGameBegin(saveSlot); };
+    void OnAfterGameStarted(DWORD saveSlot);
+    static void __stdcall callbackAfterGameStarted(DWORD saveSlot) { g_Instance->OnAfterGameStarted(saveSlot); };
 
-    void OnGameProcessBefore();
-    static void __stdcall callbackGameProcessBefore() { g_Instance->OnGameProcessBefore(); };
+    void OnBeforeGameProcessed();
+    static void __stdcall callbackBeforeGameProcessed() { g_Instance->OnBeforeGameProcessed(); };
 
-    void OnGameProcessAfter();
-    static void __stdcall callbackGameProcessAfter() { g_Instance->OnGameProcessAfter(); };
+    void OnAfterGameProcessed();
+    static void __stdcall callbackAfterGameProcessed() { g_Instance->OnAfterGameProcessed(); };
 
-    bool OnScriptProcessBefore(CLEO::CRunningScript* script);
-    static bool __stdcall callbackScriptProcessBefore(CLEO::CRunningScript* script)
+    void OnBeforeScriptProcessed(CLEO::CRunningScript* script);
+    static void __stdcall callbackBeforeScriptProcessed(CLEO::CRunningScript* script)
     {
-        return g_Instance->OnScriptProcessBefore(script);
+        g_Instance->OnBeforeScriptProcessed(script);
     };
 
-    void OnScriptProcessAfter(CLEO::CRunningScript* script);
-    static void __stdcall callbackScriptProcessAfter(CLEO::CRunningScript* script)
+    void OnAfterScriptProcessed(CLEO::CRunningScript* script);
+    static void __stdcall callbackAfterScriptProcessed(CLEO::CRunningScript* script)
     {
-        g_Instance->OnScriptProcessAfter(script);
+        g_Instance->OnAfterScriptProcessed(script);
     };
 
-    CLEO::OpcodeResult OnScriptOpcodeProcessBefore(CLEO::CRunningScript* script, DWORD opcode);
-    static CLEO::OpcodeResult __stdcall callbackScriptOpcodeProcessBefore(CLEO::CRunningScript* script, DWORD opcode)
+    void OnBeforeOpcodeExecuted(CLEO::CRunningScript* script, DWORD opcode);
+    static void __stdcall callbackBeforeOpcodeExecuted(CLEO::CRunningScript* script, DWORD opcode)
     {
-        return g_Instance->OnScriptOpcodeProcessBefore(script, opcode);
+        g_Instance->OnBeforeOpcodeExecuted(script, opcode);
     };
 
-    CLEO::OpcodeResult OnScriptOpcodeProcessAfter(
-        CLEO::CRunningScript* script, DWORD opcode, CLEO::OpcodeResult result
-    );
-    static CLEO::OpcodeResult __stdcall callbackScriptOpcodeProcessAfter(
+    void OnAfterOpcodeExecuted(CLEO::CRunningScript* script, DWORD opcode, CLEO::OpcodeResult result);
+    static void __stdcall callbackAfterOpcodeExecuted(
         CLEO::CRunningScript* script, DWORD opcode, CLEO::OpcodeResult result
     )
     {
-        return g_Instance->OnScriptOpcodeProcessAfter(script, opcode, result);
+        g_Instance->OnAfterOpcodeExecuted(script, opcode, result);
     };
 
-    void OnConfigUpdate(const char* section, const char* key);
-    static void __stdcall callbackConfigUpdate(const char* section, const char* key)
+    void OnAfterConfigChanged(const char* section, const char* key);
+    static void __stdcall callbackAfterConfigChanged(const char* section, const char* key)
     {
-        g_Instance->OnConfigUpdate(section, key);
+        g_Instance->OnAfterConfigChanged(section, key);
     };
 
-    void OnDrawingFinished();
-    static void __stdcall callbackDrawingFinished() { g_Instance->OnDrawingFinished(); };
+    void OnBeforeFramePresented();
+    static void __stdcall callbackBeforeFramePresented() { g_Instance->OnBeforeFramePresented(); };
 
-    void OnMainWindowFocus(bool active);
-    static void __stdcall callbackMainWindowFocus(bool active) { g_Instance->OnMainWindowFocus(active); };
+    void OnAfterWindowFocusChanged(bool active);
+    static void __stdcall callbackAfterWindowFocusChanged(bool active)
+    {
+        g_Instance->OnAfterWindowFocusChanged(active);
+    };
 };

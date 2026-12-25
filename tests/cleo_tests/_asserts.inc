@@ -8,8 +8,7 @@ function assert_true(flag: int)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~TRUE~s~ expected~n~~r~~h~~h~%d~s~ occured" flag
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -21,8 +20,7 @@ function assert_false(flag: int)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~FALSE~s~ expected~n~~r~~h~~h~%d~s~ occured" flag
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -36,8 +34,7 @@ return
 _cleo_tester_increment_assert()
 _cleo_tester_fail()
 trace "~s~Condition result is ~r~~h~~h~FALSE~s~, expected ~g~~h~~h~TRUE~s~"
-breakpoint
-terminate_this_custom_script
+_cleo_tester_abort()
 return
 
 /// checks if condition result value is false
@@ -47,8 +44,7 @@ goto_if_false @_assert_result_false
 _cleo_tester_increment_assert()
 _cleo_tester_fail()
 trace "~s~Condition result is ~r~~h~~h~TRUE~s~, expected ~g~~h~~h~FALSE~s~"
-breakpoint
-terminate_this_custom_script
+_cleo_tester_abort()
 
 :_assert_result_false
 _cleo_tester_increment_assert()
@@ -62,8 +58,7 @@ function assert_eq(actual: int, expected: int)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%08X~s~ expected~n~~r~~h~~h~%08X~s~ occured" expected actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -75,8 +70,7 @@ function assert_neq(actual: int, expected: int)
     then
         _cleo_tester_fail()
         trace "~s~Expected value different than ~r~~h~~h~%08X~s~" actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -89,8 +83,7 @@ function assert_range(actual: int, expectedMin: int, expectedMax: int)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%08X to %08X~s~ expected~n~~r~~h~~h~%08X~s~ occured" expectedMin expectedMax actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -103,8 +96,7 @@ function assert_one_of_2(actual: int, expected1: int, expected2: int)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%08X or %08X~s~ expected~n~~r~~h~~h~%08X~s~ occured" expected1 expected2 actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -118,8 +110,7 @@ function assert_one_of_3(actual: int, expected1: int, expected2: int, expected3:
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%08X, %08X or %08X~s~ expected~n~~r~~h~~h~%08X~s~ occured" expected1 expected2 expected3 actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -131,8 +122,7 @@ function assert_eqf(actual: float, expected: float)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%f~s~ expected~n~~r~~h~~h~%f~s~ occured" expected actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -144,8 +134,7 @@ function assert_neqf(actual: float, expected: float)
     then
         _cleo_tester_fail()
         trace "~s~Expected value different than ~r~~h~~h~%f~s~" actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -158,8 +147,7 @@ function assert_rangef(actual: float, expectedMin: float, expectedMax: float)
     then
         _cleo_tester_fail()
         trace "~g~~h~~h~%f to %f~s~ expected~n~~r~~h~~h~%f~s~ occured" expectedMin expectedMax actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -176,8 +164,7 @@ function assert(flag: int)
         flag == 0
     then
         _cleo_tester_fail()
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -191,8 +178,7 @@ function assert_eqs(actual: string, expected: string)
     then
         _cleo_tester_fail()
         trace "`~g~~h~~h~%s~s~` expected~n~`~r~~h~~h~%s~s~` occured" expected actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -206,8 +192,7 @@ function assert_neqs(actual: string, expected: string)
     then
         _cleo_tester_fail()
         trace "~s~Expected value different than `~r~~h~~h~%s~s~`" actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -221,8 +206,7 @@ function assert_prefix(actual: string, expectedPrefix: string, ignoreCase: int)
     then
         _cleo_tester_fail()
         trace "`~g~~h~~h~%s~s~` prefix expected~n~`~r~~h~~h~%s~s~` text occured" expectedPrefix actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -236,8 +220,7 @@ function assert_suffix(actual: string, expectedSuffix: string, ignoreCase: int)
     then
         _cleo_tester_fail()
         trace "`~g~~h~~h~%s~s~` suffix expected~n~`~r~~h~~h~%s~s~` text occured" expectedSuffix actual
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 
@@ -340,6 +323,19 @@ function assert_line_not_added(watcher: int)
     assert_eq(actual, expected)
 end
 
+function _cleo_tester_abort
+    _restore_current_script_compat()
+    int cleanupCalled = _cleo_tester_read_var(VAR_CLEANUP_CALLED)
+    if cleanupCalled == 0
+    then
+        _cleo_tester_write_var(VAR_CLEANUP_CALLED, 1)
+        gosub @_cleo_tester_call_after_each
+    end
+    _cleo_log_free_counter()
+    breakpoint
+    terminate_this_custom_script
+end
+
 function _cleo_tester_fail
     _cleo_tester_restore_strict()
     int test_index = _cleo_tester_read_var(VAR_TEST_INDEX)
@@ -361,8 +357,7 @@ function _assert_ptr(ptr: int)
     then
         _cleo_tester_fail()
         trace "%08X is not valid pointer" ptr
-        breakpoint
-        terminate_this_custom_script
+        _cleo_tester_abort()
     end
 end
 

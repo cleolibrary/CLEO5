@@ -37,9 +37,9 @@ class Input
         CLEO_RegisterOpcode(0x2085, opcode_2085); // get_controller_key
         CLEO_RegisterOpcode(0x2086, opcode_2086); // get_key_name
 
-        // register event callbacks
-        CLEO_RegisterCallback(eCallbackId::GameProcessBefore, OnGameProcessBefore);
-        CLEO_RegisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
+        // register event listeners
+        RegisterListener(eListenerId::BeforeGameProcessed, OnBeforeGameProcessed);
+        RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
     }
 
     ~Input()
@@ -47,8 +47,8 @@ class Input
         delete keyStatesCurr;
         delete keyStatesPrev;
 
-        CLEO_UnregisterCallback(eCallbackId::GameProcessBefore, OnGameProcessBefore);
-        CLEO_UnregisterCallback(eCallbackId::DrawingFinished, OnDrawingFinished);
+        UnregisterListener(eListenerId::BeforeGameProcessed, OnBeforeGameProcessed);
+        UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
     }
 
     // refresh keys info
@@ -115,9 +115,9 @@ class Input
         SendInput(1, &input, sizeof(input));
     }
 
-    static void __stdcall OnGameProcessBefore() { g_instance.CheckKeyboard(); }
+    static void __stdcall OnBeforeGameProcessed() { g_instance.CheckKeyboard(); }
 
-    static void __stdcall OnDrawingFinished()
+    static void __stdcall OnBeforeFramePresented()
     {
         if (CTimer::m_UserPause) // main menu visible
         {
