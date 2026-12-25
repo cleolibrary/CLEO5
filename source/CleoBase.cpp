@@ -6,6 +6,45 @@ namespace CLEO
 {
     CCleoInstance CleoInstance;
 
+    // Suppress error boxes for automated runs (CI, e2e, unit tests).
+    // Run with CLEO_NO_ERROR_DIALOGS=1, e.g. CLEO_NO_ERROR_DIALOGS=1 gta_sa.exe
+    static bool AreErrorDialogsSuppressed()
+    {
+        char value[2] = {}; // "1" + null terminator
+        auto len      = GetEnvironmentVariableA("CLEO_NO_ERROR_DIALOGS", value, sizeof(value));
+        return len == 1 && value[0] == '1';
+    }
+
+    void CCleoInstance::ShowError(CRunningScript* script, const char* msg)
+    {
+        if (msg == nullptr) return;
+
+        Debug.Trace(eLogLevel::Error, msg);
+
+        if (AreErrorDialogsSuppressed()) return; // log file only
+
+        bool handled = Callbacks.Call<bool, false>(eHandlerId::BeforeErrorShown, script, msg);
+        if (handled) return;
+
+        auto mainWnd    = *(HWND*)0x00C8CF88; // PluginSDK: RsGlobal.ps->window
+        bool fullscreen = mainWnd != nullptr && (GetWindowLong(mainWnd, GWL_STYLE) & (WS_BORDER | WS_CAPTION)) == 0;
+
+        if (fullscreen)
+        {
+            PostMessage(mainWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+            ShowWindow(mainWnd, SW_MINIMIZE);
+        }
+
+        auto caption = StringPrintf("CLEO v%s", CLEO_GetVersionStr());
+        MessageBoxA(NULL, msg, caption.c_str(), MB_SYSTEMMODAL | MB_TOPMOST | MB_ICONERROR | MB_OK);
+
+        if (fullscreen)
+        {
+            PostMessage(mainWnd, WM_SYSCOMMAND, SC_RESTORE, 0);
+            ShowWindow(mainWnd, SW_RESTORE);
+        }
+    }
+
     inline CCleoInstance::~CCleoInstance()
     {
         Stop();

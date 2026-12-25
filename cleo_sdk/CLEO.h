@@ -380,6 +380,7 @@ namespace CLEO
         BeforeOpcodeExecuted  = 21, // void WINAPI(CRunningScript* pScript, DWORD opcode)
         AfterOpcodeExecuted   = 22, // void WINAPI(CRunningScript* pScript, DWORD opcode, OpcodeResult finalResult)
         BeforeOpcodeStringParamRead = 23, // void WINAPI(CRunningScript* pScript, char* buff, int buffLen)
+        BeforeErrorShown            = 25, // void WINAPI(CRunningScript* pScript, const char* msg)
     };
 
     enum class eHandlerId : DWORD
@@ -389,7 +390,8 @@ namespace CLEO
         AfterOpcodeExecuted =
             9, // OpcodeResult WINAPI(CRunningScript* pScript, DWORD opcode, OpcodeResult result), default OR_NONE
         BeforeOpcodeStringParamRead =
-            19, // bool WINAPI(CRunningScript* pScript, char* buff, int buffLen), default false
+            19,                // bool WINAPI(CRunningScript* pScript, char* buff, int buffLen), default false
+        BeforeErrorShown = 24, // bool WINAPI(CRunningScript* pScript, const char* msg), default false; true = handled
     };
 
     // used by CLEO_Log and Log callback
@@ -592,6 +594,12 @@ namespace CLEO
         LPCSTR WINAPI CLEO_GetCleoDirectory();
 
         void WINAPI CLEO_Log(eLogLevel level, const char* msg); // add message to log
+
+        // Log and present a CLEO error.
+        // `script` is the faulting script for script errors, or null for global errors
+        // Dispatches the BeforeErrorShown handler
+        // if no handler claims it the default minimize + MessageBox fallback is used.
+        void WINAPI CLEO_ShowError(CRunningScript* script, const char* msg);
 
         // Custom script enumeration and inspection
         DWORD WINAPI CLEO_GetNumberOfCustomScripts();                    // number of currently running custom scripts

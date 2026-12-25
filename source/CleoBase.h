@@ -38,6 +38,7 @@ namespace CLEO
 
         void GameBegin(int saveSlot);
         void GameEnd();
+        void ShowError(CRunningScript* script, const char* msg);
 
         bool IsStarted() const { return m_isStarted; }
 
