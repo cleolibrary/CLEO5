@@ -60,7 +60,6 @@ namespace CLEO
 
     void CCleoInstance::OnScmInit1()
     {
-        CleoInstance.GameEnd();
         CleoInstance.ScmInit1_Orig();
         ReadScriptSpacePointers();
 
@@ -104,7 +103,6 @@ namespace CLEO
         // re-read User directory path, as it could be modified by PortableGTA.asi
         UpdateUserDirectoryPath();
 
-        CleoInstance.GameEnd();
         CleoInstance.ScmInit2_Orig();
         ReadScriptSpacePointers();
 
