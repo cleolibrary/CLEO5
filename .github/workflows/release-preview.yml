@@ -118,7 +118,7 @@ jobs:
         with:
           type: 'zip'
           filename: 'SA.CLEO-v${{steps.custom_build.outputs.version}}-${{steps.custom_build.outputs.sha}}.zip'
-          directory: '.output/Release'
+          path: './.output/Release/*'
           exclusions: '*.pdb *.exp *.lib'
           recursive_exclusions: '*.pdb *.exp *.lib'
           custom: '-mm=Deflate -mfb=258 -mpass=15'
@@ -139,4 +139,4 @@ jobs:
           tag: 'preview'
           prerelease: true
           bodyFile: 'preview_changes.md'
-          artifacts: '.output/Release/*.zip'
+          artifacts: 'SA.CLEO*.zip'
