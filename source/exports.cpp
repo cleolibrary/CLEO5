@@ -525,6 +525,11 @@ namespace CLEO
             Debug.Trace(level, msg);
         }
 
+        void WINAPI CLEO_ShowError(CRunningScript* script, const char* msg)
+        {
+            CleoInstance.ShowError(script, msg);
+        }
+
         int WINAPI CLEO_GetConfigInt(const char* key, int defaultValue)
         {
             return CConfigManager::ReadInt("Plugins", key, defaultValue);

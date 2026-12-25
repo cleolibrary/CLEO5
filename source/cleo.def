@@ -76,3 +76,4 @@ EXPORTS
 	_CLEO_GetCustomScriptByIndex@4			@73
 	_CLEO_GetScriptSize@4					@74
 	_CLEO_GetScriptFileFullPath@12			@75
+	_CLEO_ShowError@8						@76

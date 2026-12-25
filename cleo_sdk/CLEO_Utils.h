@@ -478,42 +478,15 @@ namespace CLEO
         va_end(args);
     }
 
-    // Suppress error boxes for automated runs (CI, e2e, unit tests)
-    // Run the game with env variable CLEO_NO_ERROR_DIALOGS=1, e.g. CLEO_NO_ERROR_DIALOGS=1 gta_sa.exe
-    static bool AreErrorDialogsSuppressed()
-    {
-        char value[2] = {}; // "1" + null terminator
-        auto len      = GetEnvironmentVariableA("CLEO_NO_ERROR_DIALOGS", value, sizeof(value));
-
-        return len == 1 && value[0] == '1';
-    }
-
     // Log and display an error message
     static void ShowError(const char* msg)
     {
-        if (msg == nullptr) return;
+        CLEO_ShowError(nullptr, msg);
+    }
 
-        CLEO_Log(CLEO::eLogLevel::Error, msg);
-
-        if (AreErrorDialogsSuppressed()) return; // log file only
-
-        auto mainWnd    = *(HWND*)0x00C8CF88; // PluginSDK: RsGlobal.ps->window
-        bool fullscreen = mainWnd != nullptr && (GetWindowLong(mainWnd, GWL_STYLE) & (WS_BORDER | WS_CAPTION)) == 0;
-
-        if (fullscreen)
-        {
-            PostMessage(mainWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
-            ShowWindow(mainWnd, SW_MINIMIZE);
-        }
-
-        auto caption = StringPrintf("CLEO v%s", CLEO_GetVersionStr());
-        MessageBoxA(NULL, msg, caption.c_str(), MB_SYSTEMMODAL | MB_TOPMOST | MB_ICONERROR | MB_OK);
-
-        if (fullscreen)
-        {
-            PostMessage(mainWnd, WM_SYSCOMMAND, SC_RESTORE, 0);
-            ShowWindow(mainWnd, SW_RESTORE);
-        }
+    static void ShowError(CLEO::CRunningScript* thread, const char* msg)
+    {
+        CLEO_ShowError(thread, msg);
     }
 
     static OpcodeResult TrySuspendScript(CLEO::CRunningScript* thread, bool canBeDisabled, const char* format, ...)
@@ -542,9 +515,7 @@ namespace CLEO
             msg += hint;
         }
 
-        ShowError(msg.c_str());
-
-        // Park the script forever.
+        // Park the script forever before notifying anyone.
         // The cursor is mid-instruction now, resuming from here would most likely cause a crash
         thread->WakeTime = Suspended_Wake_Time;
 
@@ -554,6 +525,8 @@ namespace CLEO
             // reset mission script running flag to allow it to be started again after suspension
             *CTheScripts_bAlreadyRunningAMissionScript = 0;
         }
+
+        ShowError(thread, msg.c_str());
         return OpcodeResult::OR_INTERRUPT;
     }
 
