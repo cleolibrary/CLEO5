@@ -725,9 +725,7 @@ class FileSystemOperations
     // 2304=3,%3s% = get_script_filename %1d% full_path %2d% // IF and SET
     static OpcodeResult __stdcall opcode_2304(CRunningScript* thread)
     {
-        auto script   = OPCODE_READ_PARAM_INT();
-        auto fullPath = OPCODE_READ_PARAM_BOOL();
-
+        auto script = OPCODE_READ_PARAM_INT();
         if (script == -1) // special case: current script
         {
             script = (int)thread;
@@ -736,6 +734,8 @@ class FileSystemOperations
         {
             OPCODE_VALIDATE_POINTER(script);
         }
+
+        auto fullPath = OPCODE_READ_PARAM_BOOL();
 
         const char* filename = CLEO_GetScriptFilename((CRunningScript*)script);
         if (filename == nullptr)

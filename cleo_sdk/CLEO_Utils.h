@@ -480,16 +480,6 @@ namespace CLEO
     }
 
     // Log and display an error message
-    static void ShowRawError(DWORD errorId, const char* msg)
-    {
-        CLEO_ShowError(nullptr, errorId, msg);
-    }
-
-    static void ShowRawError(CLEO::CRunningScript* thread, DWORD errorId, const char* msg)
-    {
-        CLEO_ShowError(thread, errorId, msg);
-    }
-
     static void ShowError(DWORD errorId, const char* format, ...)
     {
         va_list args;
@@ -535,7 +525,7 @@ namespace CLEO
             *CTheScripts_bAlreadyRunningAMissionScript = 0;
         }
 
-        ShowRawError(thread, errorId, msg.c_str());
+        CLEO_ShowError(thread, errorId, msg.c_str());
         return OpcodeResult::OR_INTERRUPT;
     }
 
@@ -697,7 +687,7 @@ namespace CLEO
 #define OPCODE_VALIDATE_POINTER(x)                                                                                     \
     if ((size_t)x <= CLEO::MinValidAddress)                                                                            \
     {                                                                                                                  \
-        SUSPEND(CLEO::Errors::INVALID_POINTER_ARGUMENT_VALIDATION, x, CLEO::GetParamInfo().c_str());                   \
+        SUSPEND(CLEO::Errors::INVALID_POINTER_ARGUMENT, x, CLEO::GetParamInfo().c_str());                              \
     }
 
 // Macros to use inside opcode handler functions. They perform type validation, print warnings and suspend the
@@ -918,8 +908,8 @@ namespace CLEO
         if (str != nullptr && (size_t)str <= MinValidAddress)
         {
             TrySuspendScript(
-                thread, false, CLEO::Errors::INVALID_STRING_POINTER_SOURCE_OUTPUT.code,
-                CLEO::Errors::INVALID_STRING_POINTER_SOURCE_OUTPUT.message, str, GetPeekedParamInfo().c_str()
+                thread, false, CLEO::Errors::INVALID_STRING_POINTER_SOURCE.code,
+                CLEO::Errors::INVALID_STRING_POINTER_SOURCE.message, str, GetPeekedParamInfo().c_str()
             );
             return false;
         }
@@ -1106,10 +1096,8 @@ namespace CLEO
     {                                                                                                                  \
         SUSPEND_INPUT_TYPE("integer");                                                                                 \
     }                                                                                                                  \
-    else if (CLEO::_paramsArray[0].dwParam <= CLEO::MinValidAddress)                                                   \
-    {                                                                                                                  \
-        SUSPEND(CLEO::Errors::INVALID_POINTER_ARGUMENT, CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str());  \
-    }
+    else                                                                                                               \
+        OPCODE_VALIDATE_POINTER(CLEO::_paramsArray[0].dwParam);
 
 // Read and validate player id.
 #define OPCODE_READ_PARAM_PLAYER_ID()                                                                                  \

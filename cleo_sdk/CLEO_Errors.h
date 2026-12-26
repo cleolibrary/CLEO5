@@ -121,7 +121,6 @@ namespace CLEO::Errors
     inline constexpr Error INVALID_PARAMETER_TYPE                                  = { 0x190000, INVALID_PARAMETER_TYPE_MSG };
     inline constexpr Error INVALID_POINTER_ARGUMENT                                = { 0x1E0000, INVALID_POINTER_ARGUMENT_MSG };
     inline constexpr Error INVALID_PLAYER_ID_ARGUMENT                              = { 0x1F0000, INVALID_PLAYER_ID_ARGUMENT_MSG };
-    inline constexpr Error INVALID_POINTER_ARGUMENT_VALIDATION                     = { 0x200000, INVALID_POINTER_ARGUMENT_MSG };
     inline constexpr Error INVALID_OBJECT_HANDLE                                   = { 0x210000, INVALID_OBJECT_HANDLE_MSG };
     inline constexpr Error INVALID_CHARACTER_HANDLE                                = { 0x220000, INVALID_CHARACTER_HANDLE_MSG };
     inline constexpr Error INVALID_VEHICLE_HANDLE                                  = { 0x230000, INVALID_VEHICLE_HANDLE_MSG };
@@ -136,7 +135,6 @@ namespace CLEO::Errors
     inline constexpr Error INVALID_STRING_POINTER_TARGET                           = { 0x2C0000, INVALID_STRING_POINTER_TARGET_MSG };
     inline constexpr Error INVALID_FORMATTED_STRING                                = { 0x2F0000, INVALID_FORMATTED_STRING_MSG };
     inline constexpr Error FORBIDDEN_FILE_PATH                                     = { 0x300000, FORBIDDEN_FILE_PATH_MSG };
-    inline constexpr Error INVALID_STRING_POINTER_SOURCE_OUTPUT                    = { 0x310000, INVALID_STRING_POINTER_SOURCE_MSG };
     inline constexpr Error OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING                    = { 0x320000, OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING_MSG };
     inline constexpr Error INVALID_STRING_POINTER_OUTPUT                           = { 0x330000, INVALID_STRING_POINTER_OUTPUT_MSG };
     inline constexpr Error DEBUGUTILS_INFINITE_LOOP_DETECTED                       = { 0x340000, DEBUGUTILS_INFINITE_LOOP_DETECTED_MSG };
