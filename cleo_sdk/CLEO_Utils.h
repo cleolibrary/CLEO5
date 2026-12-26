@@ -817,7 +817,7 @@ namespace CLEO
         {
             TrySuspendScript(
                 thread, false, CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH_STRING.code,
-                CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(),
+                CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(), "string",
                 ToKindStr(_lastParamType, _lastParamArrayType)
             );
             _lastParamType      = DT_INVALID; // mark error
@@ -918,7 +918,7 @@ namespace CLEO
         {
             TrySuspendScript(
                 thread, false, CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING.code,
-                CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(),
+                CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(), "string",
                 ToKindStr(_lastParamType, _lastParamArrayType)
             );
             return false;

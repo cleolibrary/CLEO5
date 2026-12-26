@@ -151,11 +151,11 @@ function tests
     end
 
     function test11_invalid_src_ptr
-        assert_suspend_msg(@suspend_invalid_src_ptr, "Invalid pointer '0x10000' input argument")
+        assert_suspend_msg(@suspend_invalid_src_ptr, "Invalid '0x10000' pointer of input argument")
     end
 
     function test12_invalid_dest_ptr
-        assert_suspend_msg(@suspend_invalid_dest_ptr, "Invalid pointer '0x789A' input argument")
+        assert_suspend_msg(@suspend_invalid_dest_ptr, "Invalid '0x789A' pointer of input argument")
     end
 
     function test13_negative_size

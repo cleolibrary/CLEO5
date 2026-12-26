@@ -44,12 +44,19 @@ class DebugUtils
 
     static std::map<std::string, std::ofstream> logFiles;
 
+    static void LoadLimitsConfig()
+    {
+        configLimitCommand = CLEO_GetConfigInt("DebugUtils.Limits.Command", 2000000); // 2 million commands
+        configLimitTime    = CLEO_GetConfigInt("DebugUtils.Limits.Time", 5);          // 5 seconds
+    }
+
+    static void WINAPI OnAfterConfigChanged(const char* section, const char* key) { LoadLimitsConfig(); }
+
     DebugUtils()
     {
         if (!PluginCheckCleoVersion()) return;
 
-        configLimitCommand = CLEO_GetConfigInt("DebugUtils.Limits.Command", 2000000); // 2 million commands
-        configLimitTime    = CLEO_GetConfigInt("DebugUtils.Limits.Time", 5);          // 5 seconds
+        LoadLimitsConfig();
 
         // register opcodes
         CLEO_RegisterOpcode(0x00C3, Opcode_DebugOn);
@@ -68,6 +75,7 @@ class DebugUtils
 
         // register event listeners and handlers
         RegisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        RegisterListener(eListenerId::AfterConfigChanged, OnAfterConfigChanged);
         RegisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
         RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         RegisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
@@ -80,6 +88,7 @@ class DebugUtils
     ~DebugUtils()
     {
         UnregisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        UnregisterListener(eListenerId::AfterConfigChanged, OnAfterConfigChanged);
         UnregisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
         UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         UnregisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);

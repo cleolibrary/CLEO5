@@ -208,11 +208,11 @@ class Input
 
         if (keyMin < 0 || keyMin > Key_Code_Max)
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2081, keyMin);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2081, keyMin, "minKeyCode");
         }
         if (keyMax < 0 || keyMax > Key_Code_Max || keyMax < keyMin)
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2081, keyMax);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2081, keyMax, "maxKeyCode");
         }
 
         for (auto key = keyMin; key <= keyMax; key++)
@@ -241,11 +241,11 @@ class Input
 
         if (keyMin < 0 || keyMin > Key_Code_Max)
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2082, keyMin);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2082, keyMin, "minKeyCode");
         }
         if (keyMax < 0 || keyMax > Key_Code_Max || keyMax < keyMin)
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2082, keyMax);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2082, keyMax, "maxKeyCode");
         }
 
         for (auto key = keyMin; key <= keyMax; key++)
@@ -315,11 +315,11 @@ class Input
 
         if (actionId < 0 || actionId >= _countof(ControlsManager.m_actions))
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_ACTION_2085, actionId);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_ACTION_2085, actionId, "action");
         }
         if (altKeyIdx < 0 || altKeyIdx >= _countof(CControllerAction::keys))
         {
-            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_KEY_INDEX_2085, altKeyIdx);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_KEY_INDEX_2085, altKeyIdx, "altKeyIdx");
         }
 
         auto& action = ControlsManager.m_actions[actionId];

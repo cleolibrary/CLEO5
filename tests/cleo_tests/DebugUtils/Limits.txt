@@ -7,10 +7,28 @@ terminate_this_custom_script
 
 const LIMIT_BUFFER_SIZE = 0x10000000 // 256 MB
 
+const CONFIG_LIMIT_COMMAND = "DebugUtils.Limits.Command"
+const CONFIG_LIMIT_TIME    = "DebugUtils.Limits.Time"
+const TEST_LIMIT_COMMAND   = 2000000
+const TEST_LIMIT_TIME      = 5
+
 
 function tests
+    before_each(@setup)
+    after_each(@cleanup)
+
     it_cs5("should suspend a script exceeding the command-per-frame limit", test1_command_limit)
     it_cs5("should suspend a script exceeding the execution-time limit", test2_time_limit)
+    return
+
+    :setup
+        SaveLimitsConfig()
+        CLEO_SetConfigInt(CONFIG_LIMIT_COMMAND, TEST_LIMIT_COMMAND)
+        CLEO_SetConfigInt(CONFIG_LIMIT_TIME, TEST_LIMIT_TIME)
+    return
+
+    :cleanup
+        RestoreLimitsConfig()
     return
 
 
@@ -84,4 +102,27 @@ jump @slow_loop_fill
 :time_limit_memBlock
 hex
     00(4)
+end
+
+
+function SaveLimitsConfig
+    int st = get_label_pointer @buf_config_limits
+    int cmd = CLEO_GetConfigInt(CONFIG_LIMIT_COMMAND, TEST_LIMIT_COMMAND)
+    int tim = CLEO_GetConfigInt(CONFIG_LIMIT_TIME, TEST_LIMIT_TIME)
+    write_memory_with_offset {address} st {offset} 0 {size} 4 {value} cmd
+    write_memory_with_offset {address} st {offset} 4 {size} 4 {value} tim
+end
+
+function RestoreLimitsConfig
+    int st = get_label_pointer @buf_config_limits
+    int cmd = read_memory_with_offset {address} st {offset} 0 {size} 4
+    int tim = read_memory_with_offset {address} st {offset} 4 {size} 4
+    CLEO_SetConfigInt(CONFIG_LIMIT_COMMAND, cmd)
+    CLEO_SetConfigInt(CONFIG_LIMIT_TIME, tim)
+end
+
+:buf_config_limits
+hex
+    00 00 00 00 // original DebugUtils.Limits.Command
+    00 00 00 00 // original DebugUtils.Limits.Time
 end

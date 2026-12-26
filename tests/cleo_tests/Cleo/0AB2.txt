@@ -53,7 +53,7 @@ function tests
     end
 
     function test5_invalid_call_ref
-        assert_suspend_msg(@suspend_invalid_call_ref, "Invalid Cleo Call reference. [0AB2] possibly used without preceding [0AB1]")
+        assert_suspend_msg(@suspend_invalid_call_ref, "Invalid CLEO call reference. [0AB2] possibly used without preceding [0AB1]")
     end
 
     function test6_too_few_provided

@@ -525,7 +525,7 @@ function tests
     end
 
     function test_missing_module_export
-        assert_suspend_msg(@suspend_missing_module_export, "Not found module")
+        assert_suspend_msg(@suspend_missing_module_export, "export 'missing.mod@Missing' not found")
     end
 
     function test_invalid_param_count_type

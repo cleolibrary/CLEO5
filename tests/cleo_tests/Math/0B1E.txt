@@ -49,7 +49,7 @@ function tests
     end
 
     function test3
-        assert_suspend(@suspend_size_too_big)
+        assert_suspend_msg(@suspend_size_too_big, "Invalid size argument (5) used")
     end
 end
 

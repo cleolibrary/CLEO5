@@ -1087,7 +1087,7 @@ namespace CLEO
             }
             else
             {
-                SUSPEND(CLEO::Errors::INVALID_ARGUMENT_TYPE_IN_0AB1, paramType);
+                SUSPEND(CLEO::Errors::INVALID_ARGUMENT_TYPE_IN_0AB1, paramType, 0x0AB1);
             }
         }
 

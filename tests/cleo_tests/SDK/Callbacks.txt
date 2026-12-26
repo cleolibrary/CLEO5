@@ -34,7 +34,7 @@ const TRIGGER_OPCODE = 0x010C
 
 const OR_NONE_VALUE = -2
 const OR_INTERRUPT_VALUE = 1
-const CONFIG_TEST_KEY = "DebugUtils.Limits.Command"
+const CONFIG_TEST_KEY = "DebugUtils.General.LegacyDebugOpcodes"
 
 function tests
     before_each(@setup)
@@ -904,7 +904,7 @@ end
 
 function SaveConfigTestKey
     int st = get_label_pointer @buf_config_test
-    int original = CLEO_GetConfigInt(CONFIG_TEST_KEY, 2000000)
+    int original = CLEO_GetConfigInt(CONFIG_TEST_KEY, 0)
     SetVar(st, 0, original)
 end
 
