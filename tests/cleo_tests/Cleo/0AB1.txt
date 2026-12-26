@@ -533,7 +533,7 @@ function tests
     end
 
     function test_too_few_input_args
-        assert_suspend_msg(@suspend_too_few_input_args, "Opcode [0AB1] declared 2 input args, but provided 1")
+        assert_suspend_msg(@suspend_too_few_input_args, "Opcode [0AB1] declared 2 input args, but 1 was provided")
     end
 
     function test_too_many_input_args

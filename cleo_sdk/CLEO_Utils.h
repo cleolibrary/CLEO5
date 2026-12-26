@@ -6,6 +6,7 @@
 
 #pragma once
 #include "CLEO.h"
+#include "CLEO_Errors.h"
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -479,17 +480,28 @@ namespace CLEO
     }
 
     // Log and display an error message
-    static void ShowError(const char* msg)
+    static void ShowRawError(DWORD errorId, const char* msg)
     {
-        CLEO_ShowError(nullptr, msg);
+        CLEO_ShowError(nullptr, errorId, msg);
     }
 
-    static void ShowError(CLEO::CRunningScript* thread, const char* msg)
+    static void ShowRawError(CLEO::CRunningScript* thread, DWORD errorId, const char* msg)
     {
-        CLEO_ShowError(thread, msg);
+        CLEO_ShowError(thread, errorId, msg);
     }
 
-    static OpcodeResult TrySuspendScript(CLEO::CRunningScript* thread, bool canBeDisabled, const char* format, ...)
+    static void ShowError(DWORD errorId, const char* format, ...)
+    {
+        va_list args;
+        va_start(args, format);
+        auto msg = StringPrintfV(format, args);
+        va_end(args);
+        CLEO_ShowError(nullptr, errorId, msg.c_str());
+    }
+
+    static OpcodeResult TrySuspendScript(
+        CLEO::CRunningScript* thread, bool canBeDisabled, DWORD errorId, const char* format, ...
+    )
     {
         if (!CLEO_IsValidScriptPtr(thread))
         {
@@ -504,15 +516,12 @@ namespace CLEO
         auto details = StringPrintfV(format, args);
         va_end(args);
 
-        std::string msg = StringPrintf("%s in script %s\nScript suspended.", details.c_str(), scriptInfo.c_str());
+        std::string msg = StringPrintf(CLEO::Errors::SCRIPT_SUSPENDED, details.c_str(), scriptInfo.c_str());
 
         if (canBeDisabled)
         {
-            const char* hint =
-                thread->IsCustom()
-                    ? "\n\nTo ignore this error in the future, change the script extension to '.cs4'"
-                    : "\n\nTo ignore this error in the future, set MainScmLegacyMode=4 in .cleo_config.ini";
-            msg += hint;
+            msg += thread->IsCustom() ? CLEO::Errors::HINT_CHANGE_EXTENSION_CS4
+                                      : CLEO::Errors::HINT_ENABLE_MAIN_SCM_LEGACY_MODE;
         }
 
         // Park the script forever before notifying anyone.
@@ -526,7 +535,7 @@ namespace CLEO
             *CTheScripts_bAlreadyRunningAMissionScript = 0;
         }
 
-        ShowError(thread, msg.c_str());
+        ShowRawError(thread, errorId, msg.c_str());
         return OpcodeResult::OR_INTERRUPT;
     }
 
@@ -536,11 +545,10 @@ namespace CLEO
 
         if (ver < CLEO_VERSION)
         {
-            auto msg = StringPrintf(
-                "%s.cleo plugin requires CLEO.asi version %s or later! \nCurrent version is %s", TARGET_NAME,
-                CLEO_VERSION_STR, CLEO_GetVersionStr()
+            ShowError(
+                CLEO::Errors::PLUGIN_CLEO_VERSION_MISMATCH.code, CLEO::Errors::PLUGIN_CLEO_VERSION_MISMATCH.message,
+                TARGET_NAME, CLEO_VERSION_STR, CLEO_GetVersionStr()
             );
-            ShowError(msg.c_str());
             return false;
         }
 
@@ -653,33 +661,33 @@ namespace CLEO
         CLEO::Trace(script, CLEO::eLogLevel::Error, format, __VA_ARGS__);                                              \
     }
 // Log to file and show message box (could be suppressed).
-#define SHOW_ERROR(...)                                                                                                \
+#define SHOW_ERROR(definition, ...)                                                                                    \
     {                                                                                                                  \
-        CLEO::ShowError(CLEO::StringPrintf(__VA_ARGS__).c_str());                                                      \
+        CLEO::ShowError((definition).code, (definition).message, ##__VA_ARGS__);                                       \
     }
 
-#define SUSPEND(...)                                                                                                   \
+#define SUSPEND(definition, ...)                                                                                       \
     {                                                                                                                  \
-        return CLEO::TrySuspendScript(thread, false, __VA_ARGS__);                                                     \
+        return CLEO::TrySuspendScript(thread, false, (definition).code, (definition).message, ##__VA_ARGS__);          \
     }
 
-#define SUSPEND_COMPAT(...)                                                                                            \
+#define SUSPEND_COMPAT(definition, ...)                                                                                \
     {                                                                                                                  \
         if (CLEO::IsStrictValidation(thread))                                                                          \
         {                                                                                                              \
-            return CLEO::TrySuspendScript(thread, true, __VA_ARGS__);                                                  \
+            return CLEO::TrySuspendScript(thread, true, (definition).code, (definition).message, ##__VA_ARGS__);       \
         }                                                                                                              \
     }
 
 #define SUSPEND_INPUT_TYPE(type)                                                                                       \
     SUSPEND_COMPAT(                                                                                                    \
-        "Input argument %s expected to be " type ", got %s", CLEO::GetParamInfo().c_str(),                             \
+        CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH, CLEO::GetParamInfo().c_str(), type,                                \
         CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                               \
     );
 
 #define SUSPEND_OUTPUT_TYPE(type)                                                                                      \
     SUSPEND_COMPAT(                                                                                                    \
-        "Output argument %s expected to be " type " variable, got %s", CLEO::GetParamInfo().c_str(),                   \
+        CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH, CLEO::GetParamInfo().c_str(), type,                               \
         CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                               \
     );
 
@@ -689,7 +697,7 @@ namespace CLEO
 #define OPCODE_VALIDATE_POINTER(x)                                                                                     \
     if ((size_t)x <= CLEO::MinValidAddress)                                                                            \
     {                                                                                                                  \
-        SUSPEND("Invalid '0x%X' pointer argument", x);                                                                 \
+        SUSPEND(CLEO::Errors::INVALID_POINTER_ARGUMENT_VALIDATION, x, CLEO::GetParamInfo().c_str());                   \
     }
 
 // Macros to use inside opcode handler functions. They perform type validation, print warnings and suspend the
@@ -818,7 +826,8 @@ namespace CLEO
         if (!_paramWasString())
         {
             TrySuspendScript(
-                thread, false, "Input argument %s expected to be string, got %s", GetPeekedParamInfo().c_str(),
+                thread, false, CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH_STRING.code,
+                CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(),
                 ToKindStr(_lastParamType, _lastParamArrayType)
             );
             _lastParamType      = DT_INVALID; // mark error
@@ -842,14 +851,17 @@ namespace CLEO
             if (isPointerArg && pointerValue <= MinValidAddress)
             {
                 TrySuspendScript(
-                    thread, false, "Invalid '0x%X' pointer of input string argument %s", pointerValue,
-                    GetParamInfo().c_str()
+                    thread, false, CLEO::Errors::INVALID_STRING_POINTER_INPUT.code,
+                    CLEO::Errors::INVALID_STRING_POINTER_INPUT.message, pointerValue, GetParamInfo().c_str()
                 );
             }
             else
             {
                 // other error
-                TrySuspendScript(thread, false, "Invalid input argument %s", GetParamInfo().c_str());
+                TrySuspendScript(
+                    thread, false, CLEO::Errors::INVALID_INPUT_ARGUMENT.code,
+                    CLEO::Errors::INVALID_INPUT_ARGUMENT.message, GetParamInfo().c_str()
+                );
             }
 
             _lastParamType      = DT_INVALID; // mark error
@@ -865,7 +877,8 @@ namespace CLEO
         if (str != nullptr && (size_t)str <= MinValidAddress)
         {
             TrySuspendScript(
-                thread, false, "Invalid '0x%X' source pointer of output string argument %s", str, target.paramInfo
+                thread, false, CLEO::Errors::INVALID_STRING_POINTER_SOURCE.code,
+                CLEO::Errors::INVALID_STRING_POINTER_SOURCE.message, str, target.paramInfo
             );
             return false;
         }
@@ -873,8 +886,8 @@ namespace CLEO
         if ((size_t)target.data <= MinValidAddress)
         {
             TrySuspendScript(
-                thread, false, "Invalid '0x%X' target pointer of output string argument %s", target.data,
-                target.paramInfo
+                thread, false, CLEO::Errors::INVALID_STRING_POINTER_TARGET.code,
+                CLEO::Errors::INVALID_STRING_POINTER_TARGET.message, target.data, target.paramInfo
             );
             return false;
         }
@@ -905,8 +918,8 @@ namespace CLEO
         if (str != nullptr && (size_t)str <= MinValidAddress)
         {
             TrySuspendScript(
-                thread, false, "Invalid '0x%X' source pointer of output string argument %s in script %s", str,
-                GetPeekedParamInfo().c_str(), ScriptInfoStr(thread).c_str()
+                thread, false, CLEO::Errors::INVALID_STRING_POINTER_SOURCE_OUTPUT.code,
+                CLEO::Errors::INVALID_STRING_POINTER_SOURCE_OUTPUT.message, str, GetPeekedParamInfo().c_str()
             );
             return false;
         }
@@ -914,9 +927,9 @@ namespace CLEO
         if (!_paramWasString(true))
         {
             TrySuspendScript(
-                thread, false, "Output argument %s expected to be variable string, got %s in script %s",
-                GetPeekedParamInfo().c_str(), ToKindStr(_lastParamType, _lastParamArrayType),
-                ScriptInfoStr(thread).c_str()
+                thread, false, CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING.code,
+                CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH_STRING.message, GetPeekedParamInfo().c_str(),
+                ToKindStr(_lastParamType, _lastParamArrayType)
             );
             return false;
         }
@@ -928,8 +941,8 @@ namespace CLEO
             if ((size_t)ptr <= MinValidAddress)
             {
                 TrySuspendScript(
-                    thread, false, "Invalid '0x%X' pointer of output string argument %s in script %s", ptr,
-                    GetPeekedParamInfo().c_str(), ScriptInfoStr(thread).c_str()
+                    thread, false, CLEO::Errors::INVALID_STRING_POINTER_OUTPUT.code,
+                    CLEO::Errors::INVALID_STRING_POINTER_OUTPUT.message, ptr, GetPeekedParamInfo().c_str()
                 );
                 return false;
             }
@@ -1012,7 +1025,7 @@ namespace CLEO
     if (!CLEO::_paramWasFloat())                                                                                       \
     {                                                                                                                  \
         SUSPEND_COMPAT(                                                                                                \
-            "Input argument %s expected to be float, got %s", CLEO::GetParamInfo().c_str(),                            \
+            CLEO::Errors::INPUT_ARGUMENT_TYPE_MISMATCH, CLEO::GetParamInfo().c_str(), "float",                         \
             CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                           \
         );                                                                                                             \
     }
@@ -1057,7 +1070,7 @@ namespace CLEO
     char* _varName##Ok = CLEO::CLEO_ReadParamsFormatted(thread, _buff_format_##_varName, _varName, sizeof(_varName));  \
     if (_varName##Ok == nullptr)                                                                                       \
     {                                                                                                                  \
-        SUSPEND("Invalid formatted string");                                                                           \
+        SUSPEND(CLEO::Errors::INVALID_FORMATTED_STRING);                                                               \
     }
 
 // Reads all var-args and tries to put them into formatted string. Creates variable named 'varName' containing
@@ -1068,7 +1081,7 @@ namespace CLEO
     char* _varName##Ok = CLEO::CLEO_ReadParamsFormatted(thread, _format, _varName, sizeof(_varName));                  \
     if (_varName##Ok == nullptr)                                                                                       \
     {                                                                                                                  \
-        SUSPEND("Invalid formatted string");                                                                           \
+        SUSPEND(CLEO::Errors::INVALID_FORMATTED_STRING);                                                               \
     }
 
 // Reads param and creates const char* variable named 'varName' with pointer to resolved, null-terminated,
@@ -1083,7 +1096,7 @@ namespace CLEO
         return CLEO::OpcodeResult::OR_INTERRUPT;                                                                       \
     if (!CLEO::FilepathIsSafe(thread, ##_varName))                                                                     \
     {                                                                                                                  \
-        SUSPEND("Forbidden file path '%s' outside game directories", ##_varName);                                      \
+        SUSPEND(CLEO::Errors::FORBIDDEN_FILE_PATH, ##_varName);                                                        \
     }
 
 // Read and validate memory address argument.
@@ -1095,9 +1108,7 @@ namespace CLEO
     }                                                                                                                  \
     else if (CLEO::_paramsArray[0].dwParam <= CLEO::MinValidAddress)                                                   \
     {                                                                                                                  \
-        SUSPEND(                                                                                                       \
-            "Invalid pointer '0x%X' input argument %s", CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str()    \
-        );                                                                                                             \
+        SUSPEND(CLEO::Errors::INVALID_POINTER_ARGUMENT, CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str());  \
     }
 
 // Read and validate player id.
@@ -1110,7 +1121,7 @@ namespace CLEO
     else if (!CLEO::IsPlayerIdValid(CLEO::_paramsArray[0].dwParam))                                                    \
     {                                                                                                                  \
         SUSPEND(                                                                                                       \
-            "Invalid player id '0x%X' input argument %s", CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str()  \
+            CLEO::Errors::INVALID_PLAYER_ID_ARGUMENT, CLEO::_paramsArray[0].dwParam, CLEO::GetParamInfo().c_str()      \
         );                                                                                                             \
     }
 
@@ -1134,7 +1145,7 @@ namespace CLEO
     if (!CLEO::_paramWasFloat(true))                                                                                   \
     {                                                                                                                  \
         SUSPEND_COMPAT(                                                                                                \
-            "Output argument %s expected to be variable float, got %s", CLEO::GetParamInfo().c_str(),                  \
+            CLEO::Errors::OUTPUT_ARGUMENT_TYPE_MISMATCH, CLEO::GetParamInfo().c_str(), "float",                        \
             CLEO::ToKindStr(CLEO::_lastParamType, CLEO::_lastParamArrayType)                                           \
         );                                                                                                             \
     }

@@ -22,15 +22,12 @@ class Starter
         // incompatible game version
         if (gv != GV_US10)
         {
-            const auto versionMsg = "Unsupported game version! \n"
-                                    "Like most GTA SA mods, CLEO works only with GTA San Andreas 1.0 US. \n"
-                                    "Please downgrade your game's executable to GTA SA 1.0 US, or so called "
-                                    "\"Hoodlum\" or \"Compact\" variant.";
+            const auto versionMsg = CLEO::Errors::UNSUPPORTED_GAME_VERSION.message;
 
             int prevVersion = CConfigManager::ReadInt("Internal", "ReportedGameVersion", GV_US10);
             if (gv != prevVersion) // we not nagged user yet
             {
-                SHOW_ERROR(versionMsg);
+                SHOW_ERROR(CLEO::Errors::UNSUPPORTED_GAME_VERSION);
             }
             else
             {

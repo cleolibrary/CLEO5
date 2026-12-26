@@ -15,7 +15,7 @@ namespace CLEO
         return len == 1 && value[0] == '1';
     }
 
-    void CCleoInstance::ShowError(CRunningScript* script, const char* msg)
+    void CCleoInstance::ShowError(CRunningScript* script, DWORD errorId, const char* msg)
     {
         if (msg == nullptr) return;
 
@@ -23,7 +23,7 @@ namespace CLEO
 
         if (AreErrorDialogsSuppressed()) return; // log file only
 
-        bool handled = Callbacks.Call<bool, false>(eHandlerId::BeforeErrorShown, script, msg);
+        bool handled = Callbacks.Call<bool, false>(eHandlerId::BeforeErrorShown, script, errorId, msg);
         if (handled) return;
 
         auto mainWnd    = *(HWND*)0x00C8CF88; // PluginSDK: RsGlobal.ps->window
@@ -35,7 +35,7 @@ namespace CLEO
             ShowWindow(mainWnd, SW_MINIMIZE);
         }
 
-        auto caption = StringPrintf("CLEO v%s", CLEO_GetVersionStr());
+        auto caption = StringPrintf(CLEO::Errors::MESSAGEBOX_CAPTION, CLEO_GetVersionStr());
         MessageBoxA(NULL, msg, caption.c_str(), MB_SYSTEMMODAL | MB_TOPMOST | MB_ICONERROR | MB_OK);
 
         if (fullscreen)

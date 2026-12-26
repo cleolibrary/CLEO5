@@ -25,7 +25,7 @@ static void CleoSingletonCheck()
                     if (count > 1)
                     {
                         CloseHandle(snapshot);
-                        CLEO::ShowError("Another copy of CLEO.asi is already loaded!\nPlease remove duplicated files.");
+                        SHOW_ERROR(CLEO::Errors::DUPLICATE_COPY_LOADED);
                         exit(1); // terminate the game
                         break;
                     }

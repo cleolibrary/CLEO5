@@ -139,4 +139,13 @@ function UnregisterHandler(id: int, func: int)
     function UnregisterCallback<stdcall>(id: int, func: int)
 end
 
+/// Logs a CLEO error and dispatches the BeforeErrorShown event (with legacy fallback)
+function CLEO_ShowError(script: int, errorId: int, message: string)
+    if ShowError fn = FindCleoExport("_CLEO_ShowError@12")
+    then
+        fn(script, errorId, message)
+    end
+    function ShowError<stdcall>(script: int, errorId: int, message: string)
+end
+
 :_cleo_exports_skip_fns

@@ -91,7 +91,7 @@ function tests
     end
 
     function test9_negative_size
-        assert_suspend_msg(@suspend_negative_size, "Invalid '-1' size argument")
+        assert_suspend_msg(@suspend_negative_size, "Invalid size argument (-1) used")
     end
 end
 

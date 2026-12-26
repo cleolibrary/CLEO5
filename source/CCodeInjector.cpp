@@ -33,7 +33,7 @@ namespace CLEO
                                                    ? PAGE_EXECUTE_READWRITE
                                                    : PAGE_READWRITE;
                 if (!VirtualProtect(pImageBase + pSection->VirtualAddress, dwPhysSize, newProtect, &oldProtect))
-                    SHOW_ERROR("Virtual protect error");
+                    SHOW_ERROR(CLEO::Errors::VIRTUAL_PROTECT_FAILED);
             }
         }
         TRACE(""); // separator
@@ -66,7 +66,7 @@ namespace CLEO
                                                    ? PAGE_EXECUTE_READWRITE
                                                    : PAGE_READWRITE;
                 if (!VirtualProtect(pImageBase + pSection->VirtualAddress, dwPhysSize, newProtect, &oldProtect))
-                    SHOW_ERROR("Virtual protect error");
+                    SHOW_ERROR(CLEO::Errors::VIRTUAL_PROTECT_FAILED);
             }
         }
 

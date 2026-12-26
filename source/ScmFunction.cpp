@@ -42,7 +42,7 @@ namespace CLEO
             if (++allocationPlace >= Store_Size) allocationPlace = ScmFunction::Default_Index; // end of store reached
             if (allocationPlace == start_search)
             {
-                SHOW_ERROR("CLEO function storage stack overflow!");
+                SHOW_ERROR(CLEO::Errors::FUNCTION_STORAGE_STACK_OVERFLOW);
                 throw std::bad_alloc(); // the store is filled up
             }
         }

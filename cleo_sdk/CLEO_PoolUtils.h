@@ -64,7 +64,7 @@ namespace CLEO
     }                                                                                                                  \
     else if (!IsObjectHandleValid(_paramsArray[0].dwParam))                                                            \
     {                                                                                                                  \
-        SUSPEND("Invalid object handle '0x%X' input argument %s", _paramsArray[0].dwParam, GetParamInfo().c_str());    \
+        SUSPEND(CLEO::Errors::INVALID_OBJECT_HANDLE, _paramsArray[0].dwParam, GetParamInfo().c_str());                 \
     }
 
 #define OPCODE_READ_PARAM_PED_HANDLE()                                                                                 \
@@ -75,7 +75,7 @@ namespace CLEO
     }                                                                                                                  \
     else if (!IsPedHandleValid(_paramsArray[0].dwParam))                                                               \
     {                                                                                                                  \
-        SUSPEND("Invalid character handle '0x%X' input argument %s", _paramsArray[0].dwParam, GetParamInfo().c_str()); \
+        SUSPEND(CLEO::Errors::INVALID_CHARACTER_HANDLE, _paramsArray[0].dwParam, GetParamInfo().c_str());              \
     }
 
 #define OPCODE_READ_PARAM_VEHICLE_HANDLE()                                                                             \
@@ -86,7 +86,7 @@ namespace CLEO
     }                                                                                                                  \
     else if (!IsVehicleHandleValid(_paramsArray[0].dwParam))                                                           \
     {                                                                                                                  \
-        SUSPEND("Invalid vehicle handle '0x%X' input argument %s", _paramsArray[0].dwParam, GetParamInfo().c_str());   \
+        SUSPEND(CLEO::Errors::INVALID_VEHICLE_HANDLE, _paramsArray[0].dwParam, GetParamInfo().c_str());                \
     }
 
 } // namespace CLEO
