@@ -44,12 +44,19 @@ class DebugUtils
 
     static std::map<std::string, std::ofstream> logFiles;
 
+    static void LoadLimitsConfig()
+    {
+        configLimitCommand = CLEO_GetConfigInt("DebugUtils.Limits.Command", 2000000); // 2 million commands
+        configLimitTime    = CLEO_GetConfigInt("DebugUtils.Limits.Time", 5);          // 5 seconds
+    }
+
+    static void WINAPI OnAfterConfigChanged(const char* section, const char* key) { LoadLimitsConfig(); }
+
     DebugUtils()
     {
         if (!PluginCheckCleoVersion()) return;
 
-        configLimitCommand = CLEO_GetConfigInt("DebugUtils.Limits.Command", 2000000); // 2 million commands
-        configLimitTime    = CLEO_GetConfigInt("DebugUtils.Limits.Time", 5);          // 5 seconds
+        LoadLimitsConfig();
 
         // register opcodes
         CLEO_RegisterOpcode(0x00C3, Opcode_DebugOn);
@@ -68,6 +75,7 @@ class DebugUtils
 
         // register event listeners and handlers
         RegisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        RegisterListener(eListenerId::AfterConfigChanged, OnAfterConfigChanged);
         RegisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
         RegisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         RegisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
@@ -80,6 +88,7 @@ class DebugUtils
     ~DebugUtils()
     {
         UnregisterListener(eListenerId::AfterGameStarted, OnAfterGameStarted);
+        UnregisterListener(eListenerId::AfterConfigChanged, OnAfterConfigChanged);
         UnregisterListener(eListenerId::AfterMessageLogged, OnAfterMessageLogged);
         UnregisterListener(eListenerId::BeforeFramePresented, OnBeforeFramePresented);
         UnregisterHandler(eHandlerId::BeforeScriptProcessed, OnBeforeScriptProcessed);
@@ -236,11 +245,8 @@ class DebugUtils
             currScriptCommandCount = 0; // reset command count to avoid multiple triggers in the same frame
 
             return TrySuspendScript(
-                thread, false,
-                "Potential infinite loop detected!\n"
-                "The limit of %s commands per frame (property 'DebugUtils.Limits.Command' in .cleo_config.ini) "
-                "is exceeded",
-                limitStr.c_str()
+                thread, false, CLEO::Errors::DEBUGUTILS_INFINITE_LOOP_DETECTED.code,
+                CLEO::Errors::DEBUGUTILS_INFINITE_LOOP_DETECTED.message, limitStr.c_str()
             );
         }
 
@@ -253,11 +259,8 @@ class DebugUtils
                 currScriptStartTime = clock(); // reset time to avoid multiple triggers in the same frame
 
                 return TrySuspendScript(
-                    thread, false,
-                    "Potential lag detected!\n"
-                    "The limit of %d seconds of execution time (property 'DebugUtils.Limits.Time' in .cleo_config.ini) "
-                    "is exceeded",
-                    configLimitTime
+                    thread, false, CLEO::Errors::DEBUGUTILS_EXECUTION_TIME_EXCEEDED.code,
+                    CLEO::Errors::DEBUGUTILS_EXECUTION_TIME_EXCEEDED.message, configLimitTime
                 );
             }
         }

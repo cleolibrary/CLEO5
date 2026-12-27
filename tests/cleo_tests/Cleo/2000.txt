@@ -34,7 +34,7 @@ function tests
     end
 
     function test2
-        assert_suspend_msg(@suspend_outside_call, "Quering argument count without preceding CLEO function call")
+        assert_suspend_msg(@suspend_outside_call, "Querying argument count without preceding CLEO function call")
     end
 end
 

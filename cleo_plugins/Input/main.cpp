@@ -189,7 +189,7 @@ class Input
         }
         if (key < 0 || key > Key_Code_Max)
         {
-            SUSPEND("Invalid key code (%d) used", key);
+            SUSPEND(CLEO::Errors::INVALID_KEY_CODE_2080, key);
         }
 
         bool wasDown = g_instance.keyStatesPrev->at(key) & Key_Flag_Down;
@@ -208,11 +208,11 @@ class Input
 
         if (keyMin < 0 || keyMin > Key_Code_Max)
         {
-            SUSPEND("Invalid value (%d) of 'minKeyCode' argument", keyMin);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2081, keyMin, "minKeyCode");
         }
         if (keyMax < 0 || keyMax > Key_Code_Max || keyMax < keyMin)
         {
-            SUSPEND("Invalid value (%d) of 'maxKeyCode' argument", keyMax);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2081, keyMax, "maxKeyCode");
         }
 
         for (auto key = keyMin; key <= keyMax; key++)
@@ -241,11 +241,11 @@ class Input
 
         if (keyMin < 0 || keyMin > Key_Code_Max)
         {
-            SUSPEND("Invalid value (%d) of 'minKeyCode' argument", keyMin);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MIN_KEY_CODE_2082, keyMin, "minKeyCode");
         }
         if (keyMax < 0 || keyMax > Key_Code_Max || keyMax < keyMin)
         {
-            SUSPEND("Invalid value (%d) of 'maxKeyCode' argument", keyMax);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_MAX_KEY_CODE_2082, keyMax, "maxKeyCode");
         }
 
         for (auto key = keyMin; key <= keyMax; key++)
@@ -278,7 +278,7 @@ class Input
         }
         if (key < 0 || key > Key_Code_Max)
         {
-            SUSPEND("Invalid key code (%d) used", key);
+            SUSPEND(CLEO::Errors::INVALID_KEY_CODE_2083, key);
         }
 
         SendKeyEvent(key, true);
@@ -298,7 +298,7 @@ class Input
         }
         if (key < 0 || key > Key_Code_Max)
         {
-            SUSPEND("Invalid key code (%d) used", key);
+            SUSPEND(CLEO::Errors::INVALID_KEY_CODE_2084, key);
         }
 
         SendKeyEvent(key, false);
@@ -315,11 +315,11 @@ class Input
 
         if (actionId < 0 || actionId >= _countof(ControlsManager.m_actions))
         {
-            SUSPEND("Invalid value (%d) of 'action' argument", actionId);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_ACTION_2085, actionId, "action");
         }
         if (altKeyIdx < 0 || altKeyIdx >= _countof(CControllerAction::keys))
         {
-            SUSPEND("Invalid value (%d) of 'altKeyIdx' argument", altKeyIdx);
+            SUSPEND(CLEO::Errors::INVALID_ARGUMENT_VALUE_KEY_INDEX_2085, altKeyIdx, "altKeyIdx");
         }
 
         auto& action = ControlsManager.m_actions[actionId];

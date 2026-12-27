@@ -19,11 +19,14 @@ const L_BEFORE_SCRIPT_PROCESSED = 20
 const L_BEFORE_OPCODE_EXECUTED = 21
 const L_AFTER_OPCODE_EXECUTED = 22
 const L_BEFORE_OPCODE_STRING_PARAM_READ = 23
+const L_BEFORE_ERROR_SHOWN = 25
 
 const H_BEFORE_SCRIPT_PROCESSED = 7
 const H_BEFORE_OPCODE_EXECUTED = 8
 const H_AFTER_OPCODE_EXECUTED = 9
 const H_BEFORE_OPCODE_STRING_PARAM_READ = 19
+const H_BEFORE_ERROR_SHOWN = 24
+const INVALID_CALLBACK_ID = 99
 
 // GIVE_REMOTE_CONTROLLED_CAR_TO_PLAYER (010C): no parameters, nop-like opcode, safe to claim/override
 const TRIGGER_OPCODE = 0x010C
@@ -31,7 +34,7 @@ const TRIGGER_OPCODE = 0x010C
 
 const OR_NONE_VALUE = -2
 const OR_INTERRUPT_VALUE = 1
-const CONFIG_TEST_KEY = "DebugUtils.Limits.Command"
+const CONFIG_TEST_KEY = "DebugUtils.General.LegacyDebugOpcodes"
 
 function tests
     before_each(@setup)
@@ -55,17 +58,20 @@ function tests
     it("should let string param handler claim and advance the argument", test_string_param_claim)
     it("should dispatch AfterConfigChanged", test_config_changed_event)
     it("should dispatch AfterScriptTextDrawn", test_script_text_drawn_event)
+    it("should dispatch BeforeErrorShown listener and handlers", test_before_error_shown)
     return
 
     :setup
         PatchCallbackAddresses()
         CleanupCallbacks()
         SaveConfigTestKey()
+        SaveEnvVarState()
     return
 
     :cleanup
         CleanupCallbacks()
         RestoreConfigTestKey()
+        RestoreEnvVarState()
     return
 
     function test_listener_events
@@ -585,16 +591,16 @@ function tests
 
         // invalid IDs and null functions are rejected and logged
         SetVar(stA, 0, 0)
-        int invalidIdCounter = CreateLineCounter("Invalid callback id: 24")
-        RegisterCB(24, fnA)
+        int invalidIdCounter = CreateLineCounter("Invalid callback id: 99")
+        RegisterCB(INVALID_CALLBACK_ID, fnA)
         assert_line_added(invalidIdCounter)
 
         invalidIdCounter = CreateLineCounter("Invalid callback id: -1")
         RegisterCB(0xFFFFFFFF, fnA)
         assert_line_added(invalidIdCounter)
 
-        int invalidUnregCounter = CreateLineCounter("Invalid callback id: 24")
-        UnregisterCB(24, fnA)
+        int invalidUnregCounter = CreateLineCounter("Invalid callback id: 99")
+        UnregisterCB(INVALID_CALLBACK_ID, fnA)
         assert_line_added(invalidUnregCounter)
 
         int nullRegisterCounter = CreateLineCounter("Attempted to register null callback for id 12")
@@ -800,6 +806,66 @@ function tests
         assert_one_of_2(beforeFade, 0, 1)
     end
 
+    function test_before_error_shown
+        int me = get_this_script_struct
+        int fnListener = get_label_pointer @cb_error_listener
+        int fnHandlerA = get_label_pointer @cb_error_handler_a
+        int fnHandlerB = get_label_pointer @cb_error_handler_b
+        int stListener = get_label_pointer @buf_error_listener
+        int stHandlerA = get_label_pointer @buf_error_handler_a
+        int stHandlerB = get_label_pointer @buf_error_handler_b
+
+        int testErrorId = 0x012002
+        SetVar(stListener, 0, me)
+        SetVar(stListener, 1, 0)
+        SetVar(stListener, 2, 0)
+        SetVar(stHandlerA, 0, me)
+        SetVar(stHandlerA, 1, 0)
+        SetVar(stHandlerA, 2, 0)
+        SetVar(stHandlerB, 0, me)
+        SetVar(stHandlerB, 1, 0)
+
+        RegisterCB(L_BEFORE_ERROR_SHOWN, fnListener)
+        RegisterHandler(H_BEFORE_ERROR_SHOWN, fnHandlerA)
+        RegisterHandler(H_BEFORE_ERROR_SHOWN, fnHandlerB)
+
+        // The unit-test runner normally sets CLEO_NO_ERROR_DIALOGS=1, which short-circuits
+        // ShowError before callbacks. Temporarily disable it; both calls below are claimed
+        // by a handler so the legacy MessageBox fallback is never reached. The original
+        // value is saved in setup and restored in cleanup.
+        SetEnvVar("CLEO_NO_ERROR_DIALOGS", "0")
+
+        // Handler A returns false -> handler B runs and claims the error.
+        CLEO_ShowError(me, testErrorId, "callback error message")
+        int listenerCount1 = GetVar(stListener, 1)
+        int listenerErrorId1 = GetVar(stListener, 2)
+        int handlerACount1 = GetVar(stHandlerA, 1)
+        int handlerBCount1 = GetVar(stHandlerB, 1)
+        int actualMessage = stListener + 12
+
+        // Handler A claims -> handler B is skipped; listener still runs.
+        SetVar(stHandlerA, 2, 1)
+        CLEO_ShowError(me, testErrorId, "callback error message")
+        int listenerCount2 = GetVar(stListener, 1)
+        int listenerErrorId2 = GetVar(stListener, 2)
+        int handlerACount2 = GetVar(stHandlerA, 1)
+        int handlerBCount2 = GetVar(stHandlerB, 1)
+
+        UnregisterCB(L_BEFORE_ERROR_SHOWN, fnListener)
+        UnregisterHandler(H_BEFORE_ERROR_SHOWN, fnHandlerA)
+        UnregisterHandler(H_BEFORE_ERROR_SHOWN, fnHandlerB)
+
+        assert_eq(listenerCount1, 1)
+        assert_eq(listenerErrorId1, testErrorId)
+        assert_eq(handlerACount1, 1)
+        assert_eq(handlerBCount1, 1)
+        assert_eqs(actualMessage, "callback error message")
+        assert_eq(listenerCount2, 2)
+        assert_eq(listenerErrorId2, testErrorId)
+        assert_eq(handlerACount2, 2)
+        assert_eq(handlerBCount2, 1)
+    end
+
 end
 
 // ---------------------------------------------------------------------------
@@ -838,7 +904,7 @@ end
 
 function SaveConfigTestKey
     int st = get_label_pointer @buf_config_test
-    int original = CLEO_GetConfigInt(CONFIG_TEST_KEY, 2000000)
+    int original = CLEO_GetConfigInt(CONFIG_TEST_KEY, 0)
     SetVar(st, 0, original)
 end
 
@@ -848,6 +914,61 @@ function RestoreConfigTestKey
     CLEO_SetConfigInt(CONFIG_TEST_KEY, original)
 end
 
+function SaveEnvVarState
+    int st = get_label_pointer @buf_env_state
+    int val = st + 4
+    int len = 0
+    int kernel = load_dynamic_library {fileName} "kernel32.dll"
+    if kernel <> 0
+    then
+        int proc = get_dynamic_library_procedure {procName} "GetEnvironmentVariableA" kernel
+        if proc <> 0
+        then
+            len = call_function_return {address} proc {numArgs} 3 {pop} 0 {args} 32 val "CLEO_NO_ERROR_DIALOGS"
+            if len >= 32
+            then
+                len = 0 // too long to restore, treat as unset
+            end
+        end
+        free_dynamic_library kernel
+    end
+    SetVar(st, 0, len)
+end
+
+function RestoreEnvVarState
+    int st = get_label_pointer @buf_env_state
+    int len = GetVar(st, 0)
+    int val = st + 4
+    int kernel = load_dynamic_library {fileName} "kernel32.dll"
+    if kernel <> 0
+    then
+        int proc = get_dynamic_library_procedure {procName} "SetEnvironmentVariableA" kernel
+        if proc <> 0
+        then
+            if len > 0
+            then
+                call_function_return {address} proc {numArgs} 2 {pop} 0 {args} val "CLEO_NO_ERROR_DIALOGS"
+            else
+                call_function_return {address} proc {numArgs} 2 {pop} 0 {args} 0 "CLEO_NO_ERROR_DIALOGS"
+            end
+        end
+        free_dynamic_library kernel
+    end
+end
+
+function SetEnvVar(name: string, value: string)
+    int kernel = load_dynamic_library {fileName} "kernel32.dll"
+    if kernel <> 0
+    then
+        int proc = get_dynamic_library_procedure {procName} "SetEnvironmentVariableA" kernel
+        if proc <> 0
+        then
+            call_function_return {address} proc {numArgs} 2 {pop} 0 {args} value name
+        end
+        free_dynamic_library kernel
+    end
+end
+
 function PatchCallbackAddress(codeLabel: int, stateLabel: int)
     int code = get_label_pointer codeLabel
     int state = get_label_pointer stateLabel
@@ -855,6 +976,9 @@ function PatchCallbackAddress(codeLabel: int, stateLabel: int)
 end
 
 function PatchCallbackAddresses
+    PatchCallbackAddress(@cb_error_listener, @buf_error_listener)
+    PatchCallbackAddress(@cb_error_handler_a, @buf_error_handler_a)
+    PatchCallbackAddress(@cb_error_handler_b, @buf_error_handler_b)
     PatchCallbackAddress(@cb_listener_noarg, @buf_listener_noarg)
     PatchCallbackAddress(@cb_listener_twoargs, @buf_listener_twoargs)
     PatchCallbackAddress(@cb_script_registered, @buf_script_registered)
@@ -1037,6 +1161,19 @@ function CleanupCallbacks
     UnregisterHandler(H_BEFORE_OPCODE_STRING_PARAM_READ, fn)
     st = get_label_pointer @buf_string_claim_handler
     ClearState(st, 5)
+
+    fn = get_label_pointer @cb_error_listener
+    UnregisterCB(L_BEFORE_ERROR_SHOWN, fn)
+    st = get_label_pointer @buf_error_listener
+    ClearState(st, 11)
+    fn = get_label_pointer @cb_error_handler_a
+    UnregisterHandler(H_BEFORE_ERROR_SHOWN, fn)
+    st = get_label_pointer @buf_error_handler_a
+    ClearState(st, 3)
+    fn = get_label_pointer @cb_error_handler_b
+    UnregisterHandler(H_BEFORE_ERROR_SHOWN, fn)
+    st = get_label_pointer @buf_error_handler_b
+    ClearState(st, 2)
 
     ResetSequence()
 end
@@ -1908,6 +2045,104 @@ hex
     C2 0C 00            // ret 12
 end
 
+// Listener: BeforeErrorShown, filters by script pointer; ret 12.
+// state slots: 0 expected script, 1 count, 2 errorId, 3..10 message (32 bytes).
+// C++ equivalent:
+// void WINAPI OnBeforeErrorShown(CRunningScript* pScript, DWORD errorId, const char* msg)
+// {
+//     if (pScript != state.expectedScript) return;
+//     ++state.count;
+//     state.errorId = errorId;
+//     memcpy(state.message, msg, 25); // actual memcpy at 0x4F2F40
+//     state.message[25] = '\0';
+// }
+:cb_error_listener
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (patched in setup)
+
+    8B 47 00            // expected script at +0
+    3B 44 24 08         // cmp eax, [esp+8]
+    75 23               // jne +35 -> @done
+
+    FF 47 04            // inc count at +4
+    8B 44 24 0C         // mov eax, [esp+12] (errorId)
+    89 47 08            // mov [edi+8], eax
+
+    // memcpy(message, msg, 25) using game's memcpy at 0x4F2F40
+    8B 54 24 10         // mov edx, [esp+16] (const char* msg)
+    6A 19               // push 25
+    52                  // push edx
+    8D 47 0C            // lea eax, [edi+12] (destination message)
+    50                  // push eax
+    B8 40 2F 4F 00      // mov eax, 0x4F2F40
+    FF D0               // call eax (cdecl)
+    83 C4 0C            // add esp, 12
+    C6 47 25 00         // message+25 = 0 (null terminator at +37)
+
+    // @done
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
+// Handler: BeforeErrorShown, filters by script pointer; returns state flag.
+// state slots: 0 expected script, 1 count, 2 return flag.
+// C++ equivalent:
+// bool WINAPI OnBeforeErrorShown(CRunningScript* pScript, DWORD errorId, const char* msg)
+// {
+//     if (pScript != state.expectedScript) return false;
+//     ++state.count;
+//     return state.flag != 0;
+// }
+:cb_error_handler_a
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (patched in setup)
+
+    8B 47 00            // expected script at +0
+    3B 44 24 08         // cmp eax, [esp+8]
+    75 0A               // jne +10 -> @default
+
+    FF 47 04            // inc count at +4
+    8B 47 08            // mov eax, flag at +8
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+
+    // @default
+    31 C0               // xor eax, eax
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
+// Handler: BeforeErrorShown, filters by script pointer; counts and claims.
+// state slots: 0 expected script, 1 count.
+// C++ equivalent:
+// bool WINAPI OnBeforeErrorShown(CRunningScript* pScript, DWORD errorId, const char* msg)
+// {
+//     if (pScript != state.expectedScript) return false;
+//     ++state.count;
+//     return true;
+// }
+:cb_error_handler_b
+hex
+    57                  // push edi
+    BF 00 00 00 00      // mov edi, 0x00000000 (patched in setup)
+
+    8B 47 00            // expected script at +0
+    3B 44 24 08         // cmp eax, [esp+8]
+    75 0C               // jne +12 -> @default
+
+    FF 47 04            // inc count at +4
+    B8 01 00 00 00      // mov eax, 1 (return true)
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+
+    // @default
+    31 C0               // xor eax, eax
+    5F                  // pop edi
+    C2 0C 00            // ret 12
+end
+
 // ---------------------------------------------------------------------------
 // Static callback state buffers (addresses patched into callbacks in setup)
 
@@ -2081,6 +2316,27 @@ hex
     00(128)
 end
 
+:buf_error_listener
+hex
+    00 00 00 00         // expected script
+    00 00 00 00         // count
+    00 00 00 00         // errorId
+    00(32)              // message
+end
+
+:buf_error_handler_a
+hex
+    00 00 00 00         // expected script
+    00 00 00 00         // count
+    00 00 00 00         // return flag
+end
+
+:buf_error_handler_b
+hex
+    00 00 00 00         // expected script
+    00 00 00 00         // count
+end
+
 :buf_sequence
 hex
     00(128)
@@ -2089,4 +2345,10 @@ end
 :buf_config_test
 hex
     00 00 00 00         // saved original value
+end
+
+:buf_env_state
+hex
+    00 00 00 00         // saved CLEO_NO_ERROR_DIALOGS length (0 = not set)
+    00(32)              // saved CLEO_NO_ERROR_DIALOGS value
 end

@@ -190,7 +190,7 @@ void* CPluginSystem::FindPluginExport(const char* name)
         return proc;
     }
 
-    SHOW_ERROR("Export '%s' not found in any of the loaded plugins", name);
+    SHOW_ERROR(CLEO::Errors::EXPORT_NOT_FOUND, name);
     exportsCache[name] = nullptr; // cache to prevent rescanning
     return nullptr;
 }

@@ -468,14 +468,14 @@ class Text
             auto formatTokenType = GetNextTokenType();
             if (formatTokenType == DT_INVALID)
             {
-                SUSPEND("Invalid string format sequence ('%s')", format);
+                SUSPEND(CLEO::Errors::INVALID_STRING_FORMAT_SEQUENCE_0AD4, format);
             }
 
             if (paramType == DT_END)
             {
                 if (formatTokenType != DT_END)
                 {
-                    SUSPEND_COMPAT("Too many format specifiers in format string %s", format);
+                    SUSPEND_COMPAT(CLEO::Errors::TOO_MANY_FORMAT_SPECIFIERS_0AD4, format);
                 }
 
                 // Match CLEO4 behavior: missing output slots are explicit null pointers.

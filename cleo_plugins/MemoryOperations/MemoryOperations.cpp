@@ -163,7 +163,10 @@ class MemoryOperations
     }
 
     // opcodes 0A8C, 2402 - write_memory and write_memory_with_offset
-    static OpcodeResult WriteMemoryGeneric(CLEO::CRunningScript* thread, void* address, int size, bool virtualProtect)
+    static OpcodeResult WriteMemoryGeneric(
+        CLEO::CRunningScript* thread, void* address, int size, bool virtualProtect,
+        const CLEO::Errors::Error& invalidSizeError, const CLEO::Errors::Error& tooLargeError
+    )
     {
         // read value param
         const void* source;
@@ -180,7 +183,7 @@ class MemoryOperations
 
             if (size > MAX_STR_LEN)
             {
-                SUSPEND("Size argument (%d) greater than supported (%d)", size, MAX_STR_LEN);
+                SUSPEND(tooLargeError, size, MAX_STR_LEN);
             }
 
             ZeroMemory(buffer, size); // padd with zeros if size > length
@@ -206,7 +209,7 @@ class MemoryOperations
         // validate params
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(invalidSizeError, size);
         }
 
         if (size == 0) return OR_CONTINUE; // done
@@ -235,7 +238,10 @@ class MemoryOperations
     }
 
     // opcodes 0A8D, 2401 - read_memory and read_memory_with_offset
-    static OpcodeResult ReadMemoryGeneric(CLEO::CRunningScript* thread, void* address, int size, bool virtualProtect)
+    static OpcodeResult ReadMemoryGeneric(
+        CLEO::CRunningScript* thread, void* address, int size, bool virtualProtect,
+        const CLEO::Errors::Error& invalidSizeError
+    )
     {
         auto vp = false;
         if (virtualProtect)
@@ -246,7 +252,7 @@ class MemoryOperations
         // validate params
         if (size < 0 || size > sizeof(SCRIPT_VAR))
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(invalidSizeError, size);
         }
 
         // perform
@@ -276,18 +282,18 @@ class MemoryOperations
         constexpr size_t Max_Args = 32;
         if (inputArgCount > Max_Args)
         {
-            SUSPEND("Provided more (%d) than supported (%d) arguments", inputArgCount, Max_Args);
+            SUSPEND(CLEO::Errors::TOO_MANY_ARGUMENTS_PROVIDED, inputArgCount, Max_Args);
         }
 
         if (numArg > (int)Max_Args)
         {
-            SUSPEND("Declared more (%d) than supported (%d) arguments", numArg, (int)Max_Args);
+            SUSPEND(CLEO::Errors::TOO_MANY_ARGUMENTS_DECLARED, numArg, (int)Max_Args);
         }
 
         if (numArg != inputArgCount)
         {
             // CLEO4 ignored param count mismatch (by providing zeros for missing)
-            SUSPEND_COMPAT("Argument count mismatch: provided %d, declared %d", inputArgCount, numArg);
+            SUSPEND_COMPAT(CLEO::Errors::ARGUMENT_COUNT_MISMATCH, inputArgCount, numArg);
         }
 
         static SCRIPT_VAR arguments[Max_Args] = {0};
@@ -322,10 +328,7 @@ class MemoryOperations
                 {
                     if (currTextParam >= Max_Text_Params)
                     {
-                        SUSPEND(
-                            "Provided more (%d) than supported (%d) string arguments", currTextParam + 1,
-                            Max_Text_Params
-                        );
+                        SUSPEND(CLEO::Errors::TOO_MANY_STRING_ARGUMENTS_PROVIDED, currTextParam + 1, Max_Text_Params);
                     }
 
                     OPCODE_READ_PARAM_STRING_LEN(str, MAX_STR_LEN);
@@ -341,7 +344,7 @@ class MemoryOperations
             }
             else
             {
-                SUSPEND("Invalid param type (%s)", ToKindStr(paramType));
+                SUSPEND(CLEO::Errors::INVALID_PARAMETER_TYPE, ToKindStr(paramType));
             }
         }
 
@@ -383,11 +386,7 @@ class MemoryOperations
 
             int diff        = oriSp - postSp;
             int requiredPop = (numPop + diff) / 4;
-            SUSPEND(
-                "Function call left stack position changed (%s%d). This usually happens when incorrect calling "
-                "convention is used. \nArgument 'pop' value should have been %d",
-                diff > 0 ? "+" : "", diff, requiredPop
-            );
+            SUSPEND(CLEO::Errors::FUNCTION_CALL_STACK_MISMATCH, diff > 0 ? "+" : "", diff, requiredPop);
         }
 
         if (returnArg)
@@ -440,7 +439,10 @@ class MemoryOperations
         auto address = OPCODE_READ_PARAM_PTR();
         auto size    = OPCODE_READ_PARAM_INT();
 
-        return WriteMemoryGeneric(thread, address, size, true);
+        return WriteMemoryGeneric(
+            thread, address, size, true, CLEO::Errors::INVALID_SIZE_ARGUMENT_0A8C,
+            CLEO::Errors::SIZE_ARGUMENT_OUT_OF_RANGE_0A8C
+        );
     }
 
     // 0A8D=4,read_memory %1d% size %2d% virtual_protect %3d% store_to %4d%
@@ -450,7 +452,7 @@ class MemoryOperations
         auto address = OPCODE_READ_PARAM_PTR();
         auto size    = OPCODE_READ_PARAM_INT();
 
-        return ReadMemoryGeneric(thread, address, size, true);
+        return ReadMemoryGeneric(thread, address, size, true, CLEO::Errors::INVALID_SIZE_ARGUMENT_0A8D);
     }
 
     // 0A96=2,get_ped_pointer %1d% store_to %2d%
@@ -562,7 +564,7 @@ class MemoryOperations
         // validate
         if (Instance.m_libraries.find(ptr) == Instance.m_libraries.end())
         {
-            SUSPEND_COMPAT("Invalid '0x%X' library pointer param", ptr);
+            SUSPEND_COMPAT(CLEO::Errors::INVALID_LIBRARY_POINTER_PARAMETER_0AA3, ptr);
             return OR_CONTINUE;
         }
 
@@ -719,7 +721,7 @@ class MemoryOperations
         auto resultType = thread->PeekDataType();
         if (!IsVariable(resultType) && !IsVarString(resultType))
         {
-            SUSPEND("Input argument expected to be a variable, got constant");
+            SUSPEND(CLEO::Errors::INPUT_ARGUMENT_VARIABLE_EXPECTED_0AC7);
         }
 
         auto ptr = CLEO_GetPointerToScriptVariable(thread);
@@ -737,7 +739,7 @@ class MemoryOperations
         // validate params
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_0AC8, size);
         }
 
         // perform
@@ -789,7 +791,7 @@ class MemoryOperations
         // validate params
         if (Instance.m_allocations.find(address) == Instance.m_allocations.end())
         {
-            SUSPEND_COMPAT("Invalid '0x%X' pointer param to unknown or already freed memory", address);
+            SUSPEND_COMPAT(CLEO::Errors::INVALID_POINTER_0AC9, address);
             return OR_CONTINUE;
         }
 
@@ -878,7 +880,7 @@ class MemoryOperations
         }
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_2400, size);
         }
 
         memmove((void*)trg, (void*)src, size);
@@ -892,7 +894,7 @@ class MemoryOperations
         auto offset = OPCODE_READ_PARAM_INT();
         auto size   = OPCODE_READ_PARAM_INT();
 
-        return ReadMemoryGeneric(thread, ptr + offset, size, false);
+        return ReadMemoryGeneric(thread, ptr + offset, size, false, CLEO::Errors::INVALID_SIZE_ARGUMENT_2401);
     }
 
     // 2402=4,write_memory_with_offset %1d% offset %2d% size %3d% value %4d%
@@ -902,7 +904,10 @@ class MemoryOperations
         auto offset = OPCODE_READ_PARAM_INT();
         auto size   = OPCODE_READ_PARAM_INT();
 
-        return WriteMemoryGeneric(thread, ptr + offset, size, false);
+        return WriteMemoryGeneric(
+            thread, ptr + offset, size, false, CLEO::Errors::INVALID_SIZE_ARGUMENT_2402,
+            CLEO::Errors::SIZE_ARGUMENT_OUT_OF_RANGE_2402
+        );
     }
 
     // 2403=1,forget_memory %1d%
@@ -976,7 +981,7 @@ class MemoryOperations
         }
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_2407, size);
         }
 
         auto result = memcmp(addressA, addressB, size);
@@ -997,7 +1002,7 @@ class MemoryOperations
 
         if (!CLEO_IsValidScriptPtr(address))
         {
-            SUSPEND_COMPAT("Invalid '0x%X' script pointer param", address);
+            SUSPEND_COMPAT(CLEO::Errors::INVALID_SCRIPT_POINTER_PARAMETER_2408, address);
             return OR_CONTINUE;
         }
 

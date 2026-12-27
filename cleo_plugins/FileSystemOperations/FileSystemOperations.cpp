@@ -14,7 +14,7 @@ namespace FS = std::filesystem;
     auto handle = (DWORD)OPCODE_READ_PARAM_PTR();                                                                      \
     if (m_hFiles.find(handle) == m_hFiles.end())                                                                       \
     {                                                                                                                  \
-        SUSPEND("Invalid or already closed '0x%X' file handle param", handle);                                         \
+        SUSPEND(CLEO::Errors::INVALID_FILE_HANDLE, handle);                                                            \
     }
 
 class FileSystemOperations
@@ -182,7 +182,7 @@ class FileSystemOperations
         }
         else
         {
-            SUSPEND_COMPAT("Invalid or already closed '0x%X' file handle param", handle);
+            SUSPEND_COMPAT(CLEO::Errors::INVALID_FILE_HANDLE_0A9B, handle);
         }
 
         return OR_CONTINUE;
@@ -208,7 +208,7 @@ class FileSystemOperations
 
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_0A9D, size);
         }
 
         destination->dwParam = 0; // clear not overwritten bytes - https://github.com/cleolibrary/CLEO4/issues/91
@@ -224,7 +224,7 @@ class FileSystemOperations
 
         if (size < 0)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_0A9E, size);
         }
 
         if (size == 0)
@@ -245,7 +245,7 @@ class FileSystemOperations
 
             if (size > MAX_STR_LEN)
             {
-                SUSPEND("Size argument (%d) greater than supported (%d)", size, MAX_STR_LEN);
+                SUSPEND(CLEO::Errors::SIZE_ARGUMENT_OUT_OF_RANGE_0A9E, size, MAX_STR_LEN);
             }
 
             ZeroMemory(buffer, size); // padd with zeros if size > length
@@ -255,7 +255,7 @@ class FileSystemOperations
         {
             if (size > sizeof(SCRIPT_VAR))
             {
-                SUSPEND("Size argument (%d) greater than supported (%d)", size, sizeof(SCRIPT_VAR));
+                SUSPEND(CLEO::Errors::SIZE_ARGUMENT_OUT_OF_RANGE_0A9E, size, sizeof(SCRIPT_VAR));
             }
 
             CLEO_RetrieveOpcodeParams(thread, 1);
@@ -312,7 +312,7 @@ class FileSystemOperations
 
         if (size < 0)
         {
-            SUSPEND("Invalid size argument (%d)", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_0AD7, size);
         }
 
         if (size == 0)
@@ -669,7 +669,7 @@ class FileSystemOperations
 
         if (size < 0)
         {
-            SUSPEND("Invalid size argument (%d)", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_2301, size);
         }
 
         if (size == 0)
@@ -698,7 +698,7 @@ class FileSystemOperations
 
         if (size < 0)
         {
-            SUSPEND("Invalid size argument (%d)", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_2302, size);
         }
 
         if (size == 0)
@@ -725,9 +725,7 @@ class FileSystemOperations
     // 2304=3,%3s% = get_script_filename %1d% full_path %2d% // IF and SET
     static OpcodeResult __stdcall opcode_2304(CRunningScript* thread)
     {
-        auto script   = OPCODE_READ_PARAM_INT();
-        auto fullPath = OPCODE_READ_PARAM_BOOL();
-
+        auto script = OPCODE_READ_PARAM_INT();
         if (script == -1) // special case: current script
         {
             script = (int)thread;
@@ -736,6 +734,8 @@ class FileSystemOperations
         {
             OPCODE_VALIDATE_POINTER(script);
         }
+
+        auto fullPath = OPCODE_READ_PARAM_BOOL();
 
         const char* filename = CLEO_GetScriptFilename((CRunningScript*)script);
         if (filename == nullptr)

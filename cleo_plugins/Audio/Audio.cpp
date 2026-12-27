@@ -13,7 +13,7 @@ using namespace plugin;
     auto _varName = (CAudioStream*)OPCODE_READ_PARAM_UINT();                                                           \
     if (_varName != nullptr && !soundSystem.HasStream(_varName))                                                       \
     {                                                                                                                  \
-        SUSPEND("Invalid or already closed '0x%X' audio stream handle param", _varName);                               \
+        SUSPEND(CLEO::Errors::INVALID_AUDIO_STREAM_HANDLE, _varName);                                                  \
     }
 
 class Audio
@@ -166,7 +166,7 @@ class Audio
 
         if (!soundSystem.HasStream(stream))
         {
-            SUSPEND_COMPAT("Invalid or already closed '0x%X' audio stream handle param", stream);
+            SUSPEND_COMPAT(CLEO::Errors::INVALID_AUDIO_STREAM_HANDLE_0AAE, stream);
             return OR_CONTINUE;
         }
 

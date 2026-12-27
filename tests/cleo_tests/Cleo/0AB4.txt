@@ -27,7 +27,7 @@ function tests
     end
 
     function test2
-        assert_suspend_msg(@suspend_invalid_index, "Variable index '1024' out of supported range")
+        assert_suspend_msg(@suspend_invalid_index, "Variable index '1024' is out of supported range")
     end
 end
 

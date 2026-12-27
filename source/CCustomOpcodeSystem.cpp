@@ -37,8 +37,7 @@ namespace CLEO
         if (thread->bIsProcessing && !IsLegacyScript(thread))
         {
             auto result = TrySuspendScript(
-                thread, true,
-                "Unexpected opcode [%04X], likely caused by an error that was silently ignored (e.g. in SAMP)", opcode
+                thread, true, CLEO::Errors::UNEXPECTED_OPCODE.code, CLEO::Errors::UNEXPECTED_OPCODE.message, opcode
             );
             return OnOpcodeFinished(thread, result);
         }
@@ -54,8 +53,8 @@ namespace CLEO
                 (BYTE*)lastOpcodePtr == (endPos - 1)) // consider script can end with incomplete opcode
             {
                 auto result = TrySuspendScript(
-                    thread, true,
-                    "Code execution reached end of script. This may be caused by missing TERMINATE_THIS_SCRIPT"
+                    thread, true, CLEO::Errors::SCRIPT_EXECUTION_REACHED_END.code,
+                    CLEO::Errors::SCRIPT_EXECUTION_REACHED_END.message
                 );
                 return OnOpcodeFinished(thread, result);
             }
@@ -71,7 +70,9 @@ namespace CLEO
 
         if (opcode > Opcode_Max)
         {
-            auto result = TrySuspendScript(thread, false, "Opcode [%04X] out of supported range!", opcode);
+            auto result = TrySuspendScript(
+                thread, false, CLEO::Errors::OPCODE_OUT_OF_RANGE.code, CLEO::Errors::OPCODE_OUT_OF_RANGE.message, opcode
+            );
             return OnOpcodeFinished(thread, result);
         }
 
@@ -94,7 +95,10 @@ namespace CLEO
             extensionMsg = " " + extensionMsg;
         }
 
-        auto result = TrySuspendScript(thread, false, "Opcode [%04X] not found!%s", opcode, extensionMsg.c_str());
+        auto result = TrySuspendScript(
+            thread, false, CLEO::Errors::OPCODE_NOT_FOUND.code, CLEO::Errors::OPCODE_NOT_FOUND.message, opcode,
+            extensionMsg.c_str()
+        );
         return OnOpcodeFinished(thread, result);
     }
 
@@ -188,7 +192,7 @@ namespace CLEO
     {
         if (opcode > Opcode_Max)
         {
-            SHOW_ERROR("Can not register [%04X] opcode! Out of supported range.", opcode);
+            SHOW_ERROR(CLEO::Errors::CANNOT_REGISTER_OPCODE, opcode);
             return false;
         }
 
@@ -616,7 +620,7 @@ namespace CLEO
         ScmFunction* scmFunc = ScmFunction::Get(cs->GetScmFunction());
         if (scmFunc == nullptr)
         {
-            SUSPEND("Invalid Cleo Call reference. [%04X] possibly used without preceding [0AB1]", opcode);
+            SUSPEND(CLEO::Errors::INVALID_CLEO_CALL_REFERENCE, opcode);
         }
 
         // store return arguments
@@ -629,13 +633,13 @@ namespace CLEO
         {
             if (returnArgCount > 32)
             {
-                SUSPEND("Opcode [%04X] has too many (%d) args", opcode, returnArgCount);
+                SUSPEND(CLEO::Errors::OPCODE_TOO_MANY_ARGUMENTS, opcode, returnArgCount);
             }
 
             auto nVarArg = GetVarArgCount(thread);
             if (returnArgCount > nVarArg)
             {
-                SUSPEND("Opcode [%04X] declared %d args, but %d was provided", opcode, returnArgCount, nVarArg);
+                SUSPEND(CLEO::Errors::OPCODE_ARGUMENT_COUNT_MISMATCH, opcode, returnArgCount, nVarArg);
             }
 
             for (DWORD i = 0; i < returnArgCount; i++)
@@ -662,7 +666,7 @@ namespace CLEO
                 }
                 else
                 {
-                    SUSPEND("Invalid argument type '0x%02X' in opcode [%04X]", paramType, opcode);
+                    SUSPEND(CLEO::Errors::INVALID_ARGUMENT_TYPE_IN_OPCODE, paramType, opcode);
                 }
             }
         }
@@ -680,8 +684,7 @@ namespace CLEO
                 if (strictArgCount)
                 {
                     SUSPEND_COMPAT(
-                        "Opcode [%04X] returned %d params, while function caller expected %d", opcode, returnArgCount,
-                        returnSlotCount
+                        CLEO::Errors::OPCODE_RETURN_ARGUMENT_COUNT_MISMATCH, opcode, returnArgCount, returnSlotCount
                     );
                 }
                 else
@@ -721,10 +724,7 @@ namespace CLEO
                     lastOpcodePtr = (WORD*)callIP;
                     prevOpcode    = opcode;
                     lastOpcode    = 0x0AB1;
-                    SUSPEND(
-                        "Expected a variable to store the returned value, found %s in opcode [%04X]", ToStr(paramType),
-                        0x0AB1
-                    );
+                    SUSPEND(CLEO::Errors::RETURN_VARIABLE_EXPECTED_0AB1, ToStr(paramType), 0x0AB1);
                 }
             }
         }
@@ -782,7 +782,7 @@ namespace CLEO
         constexpr auto Stack_Size = _countof(CRunningScript::Stack);
         if (thread->SP >= Stack_Size)
         {
-            SUSPEND("Call stack overflow\nMax up to %d nested gosub calls is supported", Stack_Size);
+            SUSPEND(CLEO::Errors::CALL_STACK_OVERFLOW_0050, Stack_Size);
         }
 
         return CallNativeOpcode(thread, 0x0050); // call game's original
@@ -799,7 +799,7 @@ namespace CLEO
 
         if (thread->SP == 0)
         {
-            SUSPEND("`return` used without preceding `gosub` call");
+            SUSPEND(CLEO::Errors::RETURN_WITHOUT_GOSUB_0051);
         }
 
         return CallNativeOpcode(thread, 0x0051); // call game's original
@@ -930,7 +930,7 @@ namespace CLEO
         constexpr auto Stack_Size = _countof(CRunningScript::Stack);
         if (thread->SP >= Stack_Size)
         {
-            SUSPEND("Call stack overflow\nMax up to %d nested gosub calls is supported", Stack_Size);
+            SUSPEND(CLEO::Errors::CALL_STACK_OVERFLOW_0AA0, Stack_Size);
         }
 
         thread->PushStack(thread->GetBytePointer());
@@ -948,7 +948,7 @@ namespace CLEO
 
         if (thread->SP == 0)
         {
-            SUSPEND("`return_if_false` used without preceding `gosub` call");
+            SUSPEND(CLEO::Errors::RETURN_IF_FALSE_WITHOUT_GOSUB_0AA1);
         }
 
         thread->SetIp(thread->PopStack());
@@ -992,7 +992,7 @@ namespace CLEO
         }
         else
         {
-            SUSPEND("Invalid type of first argument in opcode [0AB1]");
+            SUSPEND(CLEO::Errors::INVALID_FIRST_ARGUMENT_0AB1);
         }
 
         ScmFunction* scmFunc = new ScmFunction(thread, callIP);
@@ -1003,7 +1003,7 @@ namespace CLEO
             auto pos = moduleTxt.find('@');
             if (pos == moduleTxt.npos)
             {
-                SUSPEND("Invalid module reference '%s' in opcode [0AB1]", moduleTxt.c_str());
+                SUSPEND(CLEO::Errors::INVALID_MODULE_REFERENCE_0AB1, moduleTxt.c_str());
             }
             auto strExport = std::string_view(moduleTxt.data(), pos);
             auto strModule = std::string_view(moduleTxt.data() + pos + 1);
@@ -1015,10 +1015,7 @@ namespace CLEO
             auto scriptRef = CleoInstance.ModuleSystem.GetExport(modulePath, strExport);
             if (!scriptRef.Valid())
             {
-                SUSPEND(
-                    "Not found module '%s' export '%s', requested by opcode [0AB1]", modulePath.c_str(),
-                    moduleTxt.c_str()
-                );
+                SUSPEND(CLEO::Errors::MODULE_EXPORT_NOT_FOUND_0AB1, modulePath.c_str(), moduleTxt.c_str());
             }
 
             auto cs = reinterpret_cast<CCustomScript*>(thread);
@@ -1043,7 +1040,7 @@ namespace CLEO
             }
             else
             {
-                SUSPEND("Invalid type (%s) of the 'input param count' argument in opcode [0AB1]", ToKindStr(paramType));
+                SUSPEND(CLEO::Errors::INVALID_INPUT_ARGUMENT_COUNT_TYPE_0AB1, ToKindStr(paramType));
             }
         }
         if (nParams)
@@ -1051,12 +1048,12 @@ namespace CLEO
             auto nVarArg = GetVarArgCount(thread);
             if (nParams > nVarArg) // if less it means there are return params too
             {
-                SUSPEND("Opcode [0AB1] declared %d input args, but provided %d", nParams, nVarArg);
+                SUSPEND(CLEO::Errors::OPCODE_DECLARED_INPUT_ARGUMENT_COUNT_MISMATCH_0AB1, nParams, nVarArg);
             }
 
             if (nParams > 32)
             {
-                SUSPEND("Argument count %d is out of supported range (32) of opcode [0AB1]", nParams);
+                SUSPEND(CLEO::Errors::ARGUMENT_COUNT_OUT_OF_RANGE_0AB1, nParams);
             }
         }
         scmFunc->callArgCount = (BYTE)nParams;
@@ -1090,7 +1087,7 @@ namespace CLEO
             }
             else
             {
-                SUSPEND("Invalid argument type '0x%02X' in opcode [0AB1]", paramType);
+                SUSPEND(CLEO::Errors::INVALID_ARGUMENT_TYPE_IN_0AB1, paramType, 0x0AB1);
             }
         }
 
@@ -1121,14 +1118,15 @@ namespace CLEO
             auto paramType = thread->PeekDataType();
             if (!IsImmInteger(paramType))
             {
-                SUSPEND("Invalid type of first argument in opcode [0AB2]");
+                SUSPEND(CLEO::Errors::INVALID_FIRST_ARGUMENT_0AB2);
             }
             DWORD declaredParamCount = CLEO_GetIntOpcodeParam(thread);
 
             if (returnParamCount - 1 < declaredParamCount) // minus 'num args' itself
             {
                 SUSPEND(
-                    "Opcode [0AB2] declared %d return args, but provided %d", declaredParamCount, returnParamCount - 1
+                    CLEO::Errors::OPCODE_DECLARED_RETURN_ARGUMENT_COUNT_MISMATCH_0AB2, declaredParamCount,
+                    returnParamCount - 1
                 );
             }
             else if (returnParamCount - 1 > declaredParamCount) // more args than needed, not critical
@@ -1156,7 +1154,7 @@ namespace CLEO
         const auto VarCount = _countof(CScriptEngine::CleoVariables);
         if (varIdx < 0 || varIdx >= VarCount)
         {
-            SUSPEND("Variable index '%d' out of supported range", varIdx);
+            SUSPEND(CLEO::Errors::VARIABLE_INDEX_OUT_OF_RANGE_0AB3, varIdx);
         }
 
         CleoInstance.ScriptEngine.CleoVariables[varIdx] = OPCODE_READ_PARAM_ANY32();
@@ -1172,7 +1170,7 @@ namespace CLEO
         const auto VarCount = _countof(CScriptEngine::CleoVariables);
         if (varIdx < 0 || varIdx >= VarCount)
         {
-            SUSPEND("Variable index '%d' out of supported range", varIdx);
+            SUSPEND(CLEO::Errors::VARIABLE_INDEX_OUT_OF_RANGE_0AB4, varIdx);
         }
 
         OPCODE_WRITE_PARAM_ANY32(CleoInstance.ScriptEngine.CleoVariables[varIdx]);
@@ -1196,7 +1194,7 @@ namespace CLEO
         ScmFunction* scmFunc = ScmFunction::Get(cs->GetScmFunction());
         if (scmFunc == nullptr)
         {
-            SUSPEND("Quering argument count without preceding CLEO function call");
+            SUSPEND(CLEO::Errors::ARGUMENT_COUNT_QUERIED_OUTSIDE_FUNCTION_2000);
         }
 
         OPCODE_WRITE_PARAM_INT(scmFunc->callArgCount);
@@ -1210,7 +1208,7 @@ namespace CLEO
         auto argCount = OPCODE_PEEK_VARARG_COUNT();
         if (argCount < 1)
         {
-            SUSPEND("Opcode [2002] missing condition result argument");
+            SUSPEND(CLEO::Errors::MISSING_CONDITION_RESULT_2002);
         }
 
         auto result = OPCODE_READ_PARAM_BOOL();
@@ -1227,7 +1225,7 @@ namespace CLEO
         auto argCount = OPCODE_PEEK_VARARG_COUNT();
         if (argCount != 0) // argument(s) not supported yet
         {
-            SUSPEND("Too many arguments in opcode [2003]");
+            SUSPEND(CLEO::Errors::TOO_MANY_ARGUMENTS_2003);
         }
 
         OPCODE_CONDITION_RESULT(false);

@@ -15,7 +15,7 @@ namespace CLEO
     class CCallbackManager
     {
       public:
-        static constexpr std::size_t CallbackCount = 24;
+        static constexpr std::size_t CallbackCount = 26;
 
         void Add(DWORD id, void* func)
         {
@@ -131,6 +131,8 @@ namespace CLEO
                 return static_cast<DWORD>(eListenerId::AfterOpcodeExecuted);
             case eHandlerId::BeforeOpcodeStringParamRead:
                 return static_cast<DWORD>(eListenerId::BeforeOpcodeStringParamRead);
+            case eHandlerId::BeforeErrorShown:
+                return static_cast<DWORD>(eListenerId::BeforeErrorShown);
             default:
                 return 0;
             }

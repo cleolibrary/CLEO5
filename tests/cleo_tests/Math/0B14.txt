@@ -22,7 +22,7 @@ function tests
     end
     
     function test2
-        assert_suspend(@suspend1)
+        assert_suspend_msg(@suspend1, "Division by zero in modulo")
     end
 end
 

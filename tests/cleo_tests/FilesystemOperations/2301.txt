@@ -120,7 +120,7 @@ function tests
     function test7_negative_size(fh: int)
         int slot = get_label_pointer @handle_slot
         write_memory_with_offset {address} slot {offset} 0 {size} 4 {value} fh
-        assert_suspend_msg(@suspend_negative_size, "Invalid size argument (-1)")
+        assert_suspend_msg(@suspend_negative_size, "Invalid size argument (-1) used")
     end
 end
 

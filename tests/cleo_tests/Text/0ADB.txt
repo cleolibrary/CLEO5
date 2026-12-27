@@ -24,7 +24,7 @@ function tests
     end
 
     function test3_not_string_output
-        assert_suspend_msg(@suspend_not_string_output, "expected to be variable string, got string")
+        assert_suspend_msg(@suspend_not_string_output, "expected to be string variable, got string")
     end
 
     function test4_invalid_output_pointer

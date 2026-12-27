@@ -70,8 +70,7 @@ namespace CLEO
         if (ver < BASS_VER_MIN)
         {
             SHOW_ERROR(
-                "Invalid BASS library version! Expected at least %s, found %s.", bassVerToStr(ver).c_str(),
-                bassVerToStr(BASS_VER_MIN).c_str()
+                CLEO::Errors::INVALID_BASS_VERSION, bassVerToStr(BASS_VER_MIN).c_str(), bassVerToStr(ver).c_str()
             );
         }
 

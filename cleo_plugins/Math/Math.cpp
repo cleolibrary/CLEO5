@@ -98,7 +98,7 @@ class Math
 
         if (b == 0)
         {
-            SUSPEND("Division by zero");
+            SUSPEND(CLEO::Errors::DIVISION_BY_ZERO_0A91);
         }
 
         auto result = a / b;
@@ -199,7 +199,7 @@ class Math
 
         if (b == 0)
         {
-            SUSPEND("Division by zero in modulo");
+            SUSPEND(CLEO::Errors::MODULO_BY_ZERO_0B14);
         }
 
         auto result = a % b;
@@ -304,7 +304,7 @@ class Math
 
         if (value == 0)
         {
-            SUSPEND("Division by zero in modulo");
+            SUSPEND(CLEO::Errors::MODULO_BY_ZERO_0B1B);
         }
 
         *operand %= value;
@@ -348,7 +348,7 @@ class Math
 
         if (size <= 0 || size > 4)
         {
-            SUSPEND("Invalid '%d' size argument", size);
+            SUSPEND(CLEO::Errors::INVALID_SIZE_ARGUMENT_0B1E, size);
         }
 
         size_t offset = size * 8 - 1; // bit offset of top most bit in source value
@@ -370,7 +370,7 @@ class Math
 
         if (bitIndex < 0 || bitIndex > 31)
         {
-            SUSPEND("Invalid '%d' bit index argument", bitIndex);
+            SUSPEND(CLEO::Errors::INVALID_BIT_INDEX_2700, bitIndex);
         }
 
         bool result = (value >> bitIndex) & 1;
@@ -387,7 +387,7 @@ class Math
 
         if (bitIndex < 0 || bitIndex > 31)
         {
-            SUSPEND("Invalid '%d' bit index argument", bitIndex);
+            SUSPEND(CLEO::Errors::INVALID_BIT_INDEX_2701, bitIndex);
         }
 
         *value |= 1 << bitIndex;
@@ -403,7 +403,7 @@ class Math
 
         if (bitIndex < 0 || bitIndex > 31)
         {
-            SUSPEND("Invalid '%d' bit index argument", bitIndex);
+            SUSPEND(CLEO::Errors::INVALID_BIT_INDEX_2702, bitIndex);
         }
 
         *value &= ~(1 << bitIndex);
@@ -420,7 +420,7 @@ class Math
 
         if (bitIndex < 0 || bitIndex > 31)
         {
-            SUSPEND("Invalid '%d' bit index argument", bitIndex);
+            SUSPEND(CLEO::Errors::INVALID_BIT_INDEX_2703, bitIndex);
         }
 
         DWORD flag = 1 << bitIndex;
@@ -456,7 +456,7 @@ class Math
 
         if (valueCount < 2) // value + result
         {
-            SUSPEND("Insufficient number of arguments");
+            SUSPEND(CLEO::Errors::INSUFFICIENT_ARGUMENTS_2705);
         }
         valueCount -= 1; // output param
 
@@ -481,7 +481,7 @@ class Math
 
         if (valueCount < 2) // value + result
         {
-            SUSPEND("Insufficient number of arguments");
+            SUSPEND(CLEO::Errors::INSUFFICIENT_ARGUMENTS_2706);
         }
         valueCount -= 1; // output param
 
@@ -506,7 +506,7 @@ class Math
 
         if (valueCount < 2) // value + result
         {
-            SUSPEND("Insufficient number of arguments");
+            SUSPEND(CLEO::Errors::INSUFFICIENT_ARGUMENTS_2707);
         }
         valueCount -= 1; // output param
 

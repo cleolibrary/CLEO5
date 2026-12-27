@@ -453,13 +453,7 @@ namespace CLEO
             );
             TRACE("%s", list.c_str());
 
-            SHOW_ERROR(
-                "This save file was created with a different version of main.scm (or a different game build).\n\n"
-                "The following scripts would resume at offsets that don't match the currently loaded main.scm "
-                "and will be suspended when they try to execute:\n\n%s"
-                "\nTo fix this, start a new game or load a save made on this installation.",
-                list.c_str()
-            );
+            SHOW_ERROR(CLEO::Errors::SAVE_FILE_MISMATCH, list.c_str());
         }
     }
 

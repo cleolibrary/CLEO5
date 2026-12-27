@@ -380,6 +380,8 @@ namespace CLEO
         BeforeOpcodeExecuted  = 21, // void WINAPI(CRunningScript* pScript, DWORD opcode)
         AfterOpcodeExecuted   = 22, // void WINAPI(CRunningScript* pScript, DWORD opcode, OpcodeResult finalResult)
         BeforeOpcodeStringParamRead = 23, // void WINAPI(CRunningScript* pScript, char* buff, int buffLen)
+        // Not dispatched when CLEO_NO_ERROR_DIALOGS=1 is set (the error is logged only).
+        BeforeErrorShown = 25, // void WINAPI(CRunningScript* pScript, DWORD errorId, const char* msg)
     };
 
     enum class eHandlerId : DWORD
@@ -390,6 +392,9 @@ namespace CLEO
             9, // OpcodeResult WINAPI(CRunningScript* pScript, DWORD opcode, OpcodeResult result), default OR_NONE
         BeforeOpcodeStringParamRead =
             19, // bool WINAPI(CRunningScript* pScript, char* buff, int buffLen), default false
+        // Not dispatched when CLEO_NO_ERROR_DIALOGS=1 is set (the error is logged only).
+        BeforeErrorShown =
+            24, // bool WINAPI(CRunningScript* pScript, DWORD errorId, const char* msg), default false; true = handled
     };
 
     // used by CLEO_Log and Log callback
@@ -592,6 +597,14 @@ namespace CLEO
         LPCSTR WINAPI CLEO_GetCleoDirectory();
 
         void WINAPI CLEO_Log(eLogLevel level, const char* msg); // add message to log
+
+        // Log and present a CLEO error.
+        // `script` is the faulting script for script errors, or null for global errors
+        // `errorId` is (variant << 16) | opcode, or a reserved global ID when not tied to an opcode.
+        // Dispatches the BeforeErrorShown listener and handlers, unless CLEO_NO_ERROR_DIALOGS=1 is
+        // set (then the error is only logged and no callback is invoked).
+        // If no handler claims it the default minimize + MessageBox fallback is used.
+        void WINAPI CLEO_ShowError(CRunningScript* script, DWORD errorId, const char* msg);
 
         // Custom script enumeration and inspection
         DWORD WINAPI CLEO_GetNumberOfCustomScripts();                    // number of currently running custom scripts
