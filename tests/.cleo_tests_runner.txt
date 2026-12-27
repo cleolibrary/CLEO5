@@ -7,12 +7,15 @@ script_name 'CleoTest'
 debug_on
 
 TimerA = 0
+RESET_PROGRESS()
+COUNT_TESTS("cleo:", "cleo_tests")
+
 repeat
-    draw_subtitles_before_fade {state} false    
+    draw_subtitles_before_fade {state} false
     print_big_string {text} "CLEO TESTING" {time} 100 {style} TextStyle.MiddleSmaller
     print_string_now {text} "~y~CLEO TESTING~s~~n~Press ~y~~h~SPACE~s~ to skip unit tests" {time} 100
     wait {time} 0
-    
+
     if
         is_key_pressed {keyCode} KeyCode.Space
     then
@@ -27,6 +30,8 @@ RUN_TESTS_DIR("cleo:", "cleo_tests")
 
 trace ""
 trace "All tests done"
+DRAW_PROGRESS()
+wait {time} 500
 print_big_string {text} "DONE" {time} 5000 {style} TextStyle.MiddleSmaller
 
 terminate_this_custom_script
@@ -55,8 +60,58 @@ function RUN_TESTS_DIR(basePath :string, directory :string)
                 int script = get_script_struct_just_created
 
                 while is_script_running script
+                    // progress UI is inlined here (no CLEO function calls) so it does not disturb
+                    // tests that rely on ScmFunction slot reuse between child script runs
+                    use_text_commands {state} true
+
+                    int ptr = get_label_pointer @buf_progress
+                    int total = read_memory_with_offset {address} ptr {offset} 0 {size} 4
+                    int done = read_memory_with_offset {address} ptr {offset} 4 {size} 4
+                    int percent = 0
+                    if total > 0
+                    then
+                        int scaled = 0
+                        scaled = done * 100
+                        percent = scaled / total
+                    else
+                        percent = 100
+                    end
+                    if percent > 100
+                    then
+                        percent = 100
+                    end
+
+                    // soft shadow, bright frame, dark recessed track
+                    draw_rect {x} 320.0 {y} 225.0 {width} 428.0 {height} 40.0 {r} 0 {g} 0 {b} 0 {a} 45
+                    draw_rect {x} 320.0 {y} 224.0 {width} 414.0 {height} 32.0 {r} 0 {g} 0 {b} 0 {a} 80
+                    draw_rect {x} 320.0 {y} 224.0 {width} 410.0 {height} 28.0 {r} 225 {g} 245 {b} 235 {a} 255
+                    draw_rect {x} 320.0 {y} 224.0 {width} 402.0 {height} 22.0 {r} 18 {g} 22 {b} 27 {a} 255
+
+                    float fillWidth = 0.0
+                    float fillCenter = 120.0
+                    int n = 0
+                    while n < percent
+                        fillWidth += 4.0
+                        fillCenter += 2.0
+                        n++
+                    end
+                    if percent > 0
+                    then
+                        // green fill with a translucent top gloss
+                        draw_rect {x} fillCenter {y} 224.0 {width} fillWidth {height} 20.0 {r} 40 {g} 155 {b} 85 {a} 255
+                        draw_rect {x} fillCenter {y} 219.0 {width} fillWidth {height} 8.0 {r} 130 {g} 235 {b} 160 {a} 170
+                    end
+
+                    set_text_centre {state} true
+                    set_text_colour {red} 240 {green} 252 {blue} 245 {alpha} 255
+                    set_text_scale {widthScale} 0.72 {heightScale} 1.44
+                    set_text_dropshadow {intensity} 2 {red} 0 {green} 0 {blue} 0 {alpha} 255
+                    display_text_formatted {offsetLeft} 320.0 {offsetTop} 250.0 {format} "%d / %d suites (%d%%)" {args} done total percent
+
                     wait 0
                 end
+
+                INCREMENT_DONE_SUITES()
             end
         until not find_next_file searchHandle {fileName} found
 
@@ -87,4 +142,138 @@ function RUN_TESTS_DIR(basePath :string, directory :string)
     
     free_memory str
     free_memory found
+end
+
+
+function COUNT_TESTS(basePath :string, directory :string)
+    int str = allocate_memory 260
+    string_format str = "%s\\%s\\*.s" basePath directory
+
+    int searchHandle = 0
+    int found = allocate_memory 64
+
+    if
+        find_first_file str {handle} searchHandle {fileName} found
+    then
+        repeat
+            string_format str = "%s\\%s\\%s" basePath directory found
+            if
+                does_file_exist str // files only
+            then
+                INCREMENT_TOTAL_SUITES()
+            end
+        until not find_next_file searchHandle {fileName} found
+
+        find_close searchHandle
+    end
+
+    string_format str = "%s\\%s\\*" basePath directory
+    if
+        find_first_file str {handle} searchHandle {fileName} found
+    then
+        repeat
+            string_format str = "%s\\%s\\%s" basePath directory found
+            if and
+                not is_text_prefix {text} found {prefix} "." {ignoreCase} true
+                not is_text_prefix {text} found {prefix} ".." {ignoreCase} true
+                does_directory_exist str // directories only
+            then
+                string_format str = "%s\\%s" basePath directory
+                COUNT_TESTS(str, found)
+            end
+        until not find_next_file searchHandle {fileName} found
+
+        find_close searchHandle
+    end
+
+    free_memory str
+    free_memory found
+end
+
+
+function DRAW_PROGRESS()
+    use_text_commands {state} true
+
+    int total = GET_TOTAL_SUITES()
+    int done = GET_DONE_SUITES()
+    int percent = 0
+    if total > 0
+    then
+        int scaled = 0
+        scaled = done * 100
+        percent = scaled / total
+    else
+        percent = 100
+    end
+    if percent > 100
+    then
+        percent = 100
+    end
+
+    // soft shadow, bright frame, dark recessed track
+    draw_rect {x} 320.0 {y} 225.0 {width} 428.0 {height} 40.0 {r} 0 {g} 0 {b} 0 {a} 45
+    draw_rect {x} 320.0 {y} 224.0 {width} 414.0 {height} 32.0 {r} 0 {g} 0 {b} 0 {a} 80
+    draw_rect {x} 320.0 {y} 224.0 {width} 410.0 {height} 28.0 {r} 225 {g} 245 {b} 235 {a} 255
+    draw_rect {x} 320.0 {y} 224.0 {width} 402.0 {height} 22.0 {r} 18 {g} 22 {b} 27 {a} 255
+
+    float fillWidth = 0.0
+    float fillCenter = 120.0
+    int i = 0
+    while i < percent
+        fillWidth += 4.0
+        fillCenter += 2.0
+        i++
+    end
+    if percent > 0
+    then
+        // green fill with a translucent top gloss
+        draw_rect {x} fillCenter {y} 224.0 {width} fillWidth {height} 20.0 {r} 40 {g} 155 {b} 85 {a} 255
+        draw_rect {x} fillCenter {y} 219.0 {width} fillWidth {height} 8.0 {r} 130 {g} 235 {b} 160 {a} 170
+    end
+
+    set_text_centre {state} true
+    set_text_colour {red} 240 {green} 252 {blue} 245 {alpha} 255
+    set_text_scale {widthScale} 0.72 {heightScale} 1.44
+    set_text_dropshadow {intensity} 2 {red} 0 {green} 0 {blue} 0 {alpha} 255
+    display_text_formatted {offsetLeft} 320.0 {offsetTop} 250.0 {format} "%d / %d suites (%d%%)" {args} done total percent
+end
+
+
+function RESET_PROGRESS()
+    int p = get_label_pointer @buf_progress
+    write_memory_with_offset {address} p {offset} 0 {size} 4 {value} 0
+    write_memory_with_offset {address} p {offset} 4 {size} 4 {value} 0
+end
+
+function GET_TOTAL_SUITES(): int
+    int p = get_label_pointer @buf_progress
+    int value = read_memory_with_offset {address} p {offset} 0 {size} 4
+    return value
+end
+
+function GET_DONE_SUITES(): int
+    int p = get_label_pointer @buf_progress
+    int value = read_memory_with_offset {address} p {offset} 4 {size} 4
+    return value
+end
+
+function INCREMENT_TOTAL_SUITES()
+    int p = get_label_pointer @buf_progress
+    int value = read_memory_with_offset {address} p {offset} 0 {size} 4
+    value++
+    write_memory_with_offset {address} p {offset} 0 {size} 4 {value} value
+end
+
+function INCREMENT_DONE_SUITES()
+    int p = get_label_pointer @buf_progress
+    int value = read_memory_with_offset {address} p {offset} 4 {size} 4
+    value++
+    write_memory_with_offset {address} p {offset} 4 {size} 4 {value} value
+end
+
+
+:buf_progress
+hex
+    00 00 00 00 // total suites (.s files)
+    00 00 00 00 // completed suites
 end
