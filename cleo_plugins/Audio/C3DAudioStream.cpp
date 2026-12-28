@@ -5,8 +5,11 @@
 
 using namespace CLEO;
 
-C3DAudioStream::C3DAudioStream(const char* filepath) : CAudioStream(filepath)
+C3DAudioStream::C3DAudioStream(const char* filepath)
 {
+    // not CAudioStream(filepath): it would open a second, non-3d stream that is never freed
+    this->filepath = filepath;
+
     // see https://github.com/cleolibrary/CLEO5/pull/230
     static_assert(
         offsetof(C3DAudioStream, streamInternal) == 4 && alignof(C3DAudioStream) == 4,
