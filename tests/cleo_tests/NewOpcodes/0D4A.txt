@@ -17,6 +17,8 @@ function tests
     it("should support multiple appends", test_multiple)
     it("should append into an empty buffer", test_empty_destination)
     it("should append a string from another buffer", test_append_buffer)
+    it("should append a string variable", test_append_variable)
+    it("should append beyond 100 bytes when the destination buffer has room", test_append_past_100)
     return
 
     :setup
@@ -75,6 +77,32 @@ function tests
         expect_dword(dst, 8, 0x00646C72)
         // source buffer must stay untouched
         expect_dword(src, 0, 0x726F7720)
+    end
+
+    function test_append_variable(dst: int)
+        longstring suffix = " world"
+
+        string_format dst = "hello"
+        string_cat {destination} dst {source} suffix
+        // "hello world\0"
+        expect_dword(dst, 0, 0x6C6C6568)
+        expect_dword(dst, 4, 0x6F77206F)
+        expect_dword(dst, 8, 0x00646C72)
+    end
+
+    function test_append_past_100
+        int big = allocate_memory {size} 200
+        write_memory {address} big {size} 200 {value} 0 {vp} false
+
+        // 50 + 60 = 110 characters; the destination is not capped at 100 bytes
+        string_format big = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        string_cat {destination} big {source} "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+        expect_dword(big, 0, 0x41414141)
+        expect_dword(big, 48, 0x42424141)
+        expect_dword(big, 96, 0x42424242)
+        expect_dword(big, 100, 0x42424242)
+        expect_dword(big, 108, 0x00004242)
+        free_memory {address} big
     end
 end
 

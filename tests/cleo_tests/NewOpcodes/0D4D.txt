@@ -16,13 +16,15 @@ function tests
     it("should copy into a string variable", test_copy_variable)
     it("should copy an empty string", test_copy_empty)
     it("should copy from another buffer", test_copy_buffer)
+    it("should copy from a string variable", test_copy_from_variable)
+    it("should cap a buffer copy at 100 bytes and leave the rest untouched", test_cap)
     return
 
     :setup
-        dst = allocate_memory {size} 100
-        src = allocate_memory {size} 100
-        write_memory {address} dst {size} 100 {value} 0xAA {vp} false
-        write_memory {address} src {size} 100 {value} 0 {vp} false
+        dst = allocate_memory {size} 128
+        src = allocate_memory {size} 128
+        write_memory {address} dst {size} 128 {value} 0xAA {vp} false
+        write_memory {address} src {size} 128 {value} 0 {vp} false
     return
 
     :cleanup
@@ -63,6 +65,25 @@ function tests
         // source buffer must stay untouched
         expect_dword(src, 0, 0x6C6C6568)
         expect_dword(src, 4, 0x0000006F)
+    end
+
+    function test_copy_from_variable(dst: int)
+        longstring varSource = "world"
+
+        string_cpy {source} varSource {destination} dst
+        // "world\0" then the untouched 0xAA tail
+        expect_dword(dst, 0, 0x6C726F77)
+        expect_dword(dst, 4, 0xAAAA0064)
+    end
+
+    function test_cap(dst: int)
+        string_cpy {source} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789" {destination} dst
+        // first 99 characters copied, then a null at offset 99; bytes after the 100-byte cap are untouched
+        expect_dword(dst, 0, 0x33323130)
+        expect_dword(dst, 4, 0x37363534)
+        expect_dword(dst, 96, 0x00383736)
+        expect_dword(dst, 100, 0xAAAAAAAA)
+        expect_dword(dst, 124, 0xAAAAAAAA)
     end
 end
 

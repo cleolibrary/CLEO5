@@ -16,6 +16,7 @@ function tests
     it("should return the length of a string variable", test_variable)
     it("should return the length of a C string buffer", test_buffer)
     it("should count longer strings", test_long)
+    it("should truncate strings longer than 99 bytes", test_truncate)
     return
 
     :setup
@@ -59,5 +60,18 @@ function tests
         int length = -1
         length = string_len {string} "01234567890123456789012345678901234567890123456789"
         assert_eq(length, 50)
+    end
+
+    function test_truncate
+        int length = -1
+
+        // exactly 99 characters are kept
+        length = string_len {string} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678"
+        assert_eq(length, 99)
+
+        // 120 characters are truncated to the 100-byte internal buffer (99 chars + null)
+        length = -1
+        length = string_len {string} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+        assert_eq(length, 99)
     end
 end

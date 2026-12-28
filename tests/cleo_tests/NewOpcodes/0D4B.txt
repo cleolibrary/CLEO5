@@ -17,6 +17,8 @@ function tests
     it("should return 0 and false when the substring is missing", test_missing)
     it("should be case sensitive", test_case)
     it("should find an empty substring", test_empty)
+    it("should return a pointer into its temporary copy", test_temporary_pointer)
+    it("should find the first occurrence", test_first_occurrence)
     return
 
     :setup
@@ -85,5 +87,38 @@ function tests
         result = string_str {string} haystack {substring} ""
         assert_result_true()
         assert(result)
+    end
+
+    function test_temporary_pointer(buf: int)
+        int result = 0
+        int callerPointer = 0
+
+        string_format buf = "hello world"
+        result = string_str {string} buf {substring} "world"
+        assert_result_true()
+        assert(result)
+
+        callerPointer = buf
+        callerPointer += 6
+        assert_neq(result, callerPointer)
+    end
+
+    function test_first_occurrence
+        int first = 0
+        int second = 0
+        int delta = 0
+
+        first = string_str {string} "abcabc" {substring} "abc"
+        assert_result_true()
+        assert(first)
+
+        second = string_str {string} "xxabcabcabc" {substring} "abc"
+        assert_result_true()
+        assert(second)
+
+        // first occurrences are at offsets 0 and 2; last occurrences would differ by 5
+        delta = second
+        delta -= first
+        assert_eq(delta, 2)
     end
 end
