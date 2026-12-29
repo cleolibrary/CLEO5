@@ -16,6 +16,8 @@ function tests
     after_each(@cleanup)
 
     it("should return the number of materials of the atomic geometry", test_count)
+    it("should return 0 and false for an atomic with no geometry", test_no_geometry)
+    it("should return 0 and true for a geometry with no materials", test_empty_geometry)
     xit("should reject a null atomic (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -59,6 +61,30 @@ function tests
         numMaterials = get_object_atomic_num_materials {object} atomic
         assert_result_true()
         assert_range(numMaterials, 1, 64)
+    end
+
+    function test_no_geometry
+        int fakeAtomic = allocate_memory {size} 64
+        int numMaterials = -1
+        write_memory {address} fakeAtomic {size} 64 {value} 0 {vp} false
+        numMaterials = get_object_atomic_num_materials {object} fakeAtomic
+        assert_result_false()
+        assert_eq(numMaterials, 0)
+        free_memory {address} fakeAtomic
+    end
+
+    function test_empty_geometry
+        int fakeAtomic = allocate_memory {size} 64
+        int fakeGeometry = allocate_memory {size} 64
+        int numMaterials = -1
+        write_memory {address} fakeAtomic {size} 64 {value} 0 {vp} false
+        write_memory {address} fakeGeometry {size} 64 {value} 0 {vp} false
+        write_memory_with_offset {address} fakeAtomic {offset} 0x18 {size} 4 {value} fakeGeometry
+        numMaterials = get_object_atomic_num_materials {object} fakeAtomic
+        assert_result_true()
+        assert_eq(numMaterials, 0)
+        free_memory {address} fakeGeometry
+        free_memory {address} fakeAtomic
     end
 
     function test_invalid_pointer

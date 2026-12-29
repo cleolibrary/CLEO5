@@ -1,0 +1,49 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D55'
+test("0D55 (get_sun_colors)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should return six color components in the 0..255 range", test_colors)
+    it("should overwrite every sentinel output", test_sentinel)
+    return
+
+
+    function test_colors
+        int coreRed = -1
+        int coreGreen = -1
+        int coreBlue = -1
+        int glowRed = -1
+        int glowGreen = -1
+        int glowBlue = -1
+
+        coreRed, coreGreen, coreBlue, glowRed, glowGreen, glowBlue = get_sun_colors
+        assert_range(coreRed, 0, 255)
+        assert_range(coreGreen, 0, 255)
+        assert_range(coreBlue, 0, 255)
+        assert_range(glowRed, 0, 255)
+        assert_range(glowGreen, 0, 255)
+        assert_range(glowBlue, 0, 255)
+    end
+
+    function test_sentinel
+        int coreRed = 0x666
+        int coreGreen = 0x666
+        int coreBlue = 0x666
+        int glowRed = 0x666
+        int glowGreen = 0x666
+        int glowBlue = 0x666
+
+        coreRed, coreGreen, coreBlue, glowRed, glowGreen, glowBlue = get_sun_colors
+        assert_neq(coreRed, 0x666)
+        assert_neq(coreGreen, 0x666)
+        assert_neq(coreBlue, 0x666)
+        assert_neq(glowRed, 0x666)
+        assert_neq(glowGreen, 0x666)
+        assert_neq(glowBlue, 0x666)
+    end
+end

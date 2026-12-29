@@ -16,6 +16,7 @@ function tests
     it("should overwrite part of an existing value", test_overwrite_part)
     it("should write a C string", test_write_string)
     it("should write negative values", test_write_negative)
+    it("should ignore the size argument when writing a string", test_string_size_ignored)
     xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -65,6 +66,13 @@ function tests
         set_struct_field {struct} base {offset} 36 {size} 2 {value} -2
         // -2 = 0xFFFFFFFE -> two bytes FE FF
         expect_dword(base, 36, 0xAAAAFFFE)
+    end
+
+    function test_string_size_ignored(base: int)
+        set_struct_field {struct} base {offset} 16 {size} 1 {value} "hello"
+        expect_dword(base, 16, 0x6C6C6568)
+        expect_dword(base, 20, 0xAAAA006F)
+        expect_dword(base, 24, 0xAAAAAAAA)
     end
 
     function test_invalid_pointer

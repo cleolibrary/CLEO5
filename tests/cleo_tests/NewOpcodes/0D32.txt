@@ -62,7 +62,7 @@ function tests
         term = w
         term *= w
         norm += term
-        assert_rangef(norm, 0.1, 2.0)
+        assert_rangef(norm, 0.95, 1.05)
     end
 
     function test_null_bone(bone: int)

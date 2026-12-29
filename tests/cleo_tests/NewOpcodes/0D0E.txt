@@ -14,6 +14,7 @@ function tests
     after_each(@cleanup)
 
     it("should accept the known component states", test_states)
+    it("should switch between intact and damaged atomics", test_variant)
     it("should fail for a missing component", test_missing)
     it("should fail for an empty component name", test_empty_name)
     xit("should reject an invalid carHandle handle (disabled: crashes current plugin)", test_invalid_handle)
@@ -44,6 +45,66 @@ function tests
             assert_result_true()
             state += 1
         end
+    end
+
+    function test_variant(carHandle: int)
+        int comp = 0
+        int numObjects = 0
+        int index = 0
+        int obj = 0
+        int flags = 0
+        int visibleOk = -1
+        int visibleDamaged = -1
+        int maxIndex = 0
+
+        assert(carHandle)
+        comp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        assert(comp)
+        set_car_component_state {car} carHandle {componentName} "door_lf_dummy" {state} 1
+        assert_result_true()
+        numObjects = get_component_num_objects {self} comp
+        assert_range(numObjects, 1, 100)
+        while index < numObjects
+            obj = get_component_object {component} comp {object} index
+            flags = read_memory_with_offset {address} obj {offset} 2 {size} 1
+            if flags == 4
+            then
+                visibleOk = index
+            end
+            index += 1
+        end
+
+        index = 0
+        set_car_component_state {car} carHandle {componentName} "door_lf_dummy" {state} 2
+        assert_result_true()
+        while index < numObjects
+            obj = get_component_object {component} comp {object} index
+            flags = read_memory_with_offset {address} obj {offset} 2 {size} 1
+            if flags == 4
+            then
+                visibleDamaged = index
+            end
+            index += 1
+        end
+
+        maxIndex = numObjects
+        maxIndex -= 1
+        assert_range(visibleOk, 0, maxIndex)
+        assert_range(visibleDamaged, 0, maxIndex)
+        assert_neq(visibleOk, visibleDamaged)
+
+        set_car_component_state {car} carHandle {componentName} "door_lf_dummy" {state} 0
+        assert_result_true()
+        index = 0
+        while index < numObjects
+            obj = get_component_object {component} comp {object} index
+            flags = read_memory_with_offset {address} obj {offset} 2 {size} 1
+            assert_neq(flags, 4)
+            index += 1
+        end
+
+        set_car_component_state {car} carHandle {componentName} "door_lf_dummy" {state} 1
+        assert_result_true()
     end
 
     function test_missing(carHandle: int)

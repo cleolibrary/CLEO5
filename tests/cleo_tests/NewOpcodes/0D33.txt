@@ -17,6 +17,7 @@ function tests
     after_each(@cleanup)
 
     it("should set and clear the window-open atomic flag on the door component", test_window_flag)
+    it("should support all four door ids and ignore the DB's 2 value", test_all_doors)
     xit("should reject an invalid car handle (disabled: crashes current plugin)", test_invalid_handle)
     return
 
@@ -74,9 +75,108 @@ function tests
         assert_eq(after, before)
     end
 
+    function test_all_doors(carHandle: int, comp: int, atomic: int)
+        int compRf = 0
+        int compRr = 0
+        int compLr = 0
+        int atomicRf = 0
+        int atomicRr = 0
+        int atomicLr = 0
+        int beforeRf = 0
+        int beforeRr = 0
+        int beforeLf = 0
+        int beforeLr = 0
+        int flagAfter = 0
+
+        assert(carHandle)
+        assert(comp)
+        assert(atomic)
+        compRf = get_door_component(carHandle, "door_rf_dummy")
+        compRr = get_door_component(carHandle, "door_rr_dummy")
+        compLr = get_door_component(carHandle, "door_lr_dummy")
+        assert(compRf)
+        assert(compRr)
+        assert(compLr)
+        atomicRf = get_door_atomic(compRf)
+        atomicRr = get_door_atomic(compRr)
+        atomicLr = get_door_atomic(compLr)
+        assert(atomicRf)
+        assert(atomicRr)
+        assert(atomicLr)
+
+        set_car_door_window_state {car} carHandle {door} 8 {windowState} true
+        flagAfter = door_open_flag(atomicRf)
+        assert_eq(flagAfter, 1)
+        set_car_door_window_state {car} carHandle {door} 8 {windowState} false
+        flagAfter = door_open_flag(atomicRf)
+        assert_eq(flagAfter, 0)
+
+        set_car_door_window_state {car} carHandle {door} 9 {windowState} true
+        flagAfter = door_open_flag(atomicRr)
+        assert_eq(flagAfter, 1)
+        set_car_door_window_state {car} carHandle {door} 9 {windowState} false
+        flagAfter = door_open_flag(atomicRr)
+        assert_eq(flagAfter, 0)
+
+        set_car_door_window_state {car} carHandle {door} 10 {windowState} true
+        flagAfter = door_open_flag(atomic)
+        assert_eq(flagAfter, 1)
+        set_car_door_window_state {car} carHandle {door} 10 {windowState} false
+        flagAfter = door_open_flag(atomic)
+        assert_eq(flagAfter, 0)
+
+        set_car_door_window_state {car} carHandle {door} 11 {windowState} true
+        flagAfter = door_open_flag(atomicLr)
+        assert_eq(flagAfter, 1)
+        set_car_door_window_state {car} carHandle {door} 11 {windowState} false
+        flagAfter = door_open_flag(atomicLr)
+        assert_eq(flagAfter, 0)
+
+        beforeRf = door_open_flag(atomicRf)
+        beforeRr = door_open_flag(atomicRr)
+        beforeLf = door_open_flag(atomic)
+        beforeLr = door_open_flag(atomicLr)
+        set_car_door_window_state {car} carHandle {door} 2 {windowState} true
+        flagAfter = door_open_flag(atomicRf)
+        assert_eq(flagAfter, beforeRf)
+        flagAfter = door_open_flag(atomicRr)
+        assert_eq(flagAfter, beforeRr)
+        flagAfter = door_open_flag(atomic)
+        assert_eq(flagAfter, beforeLf)
+        flagAfter = door_open_flag(atomicLr)
+        assert_eq(flagAfter, beforeLr)
+        set_car_door_window_state {car} carHandle {door} 2 {windowState} false
+        flagAfter = door_open_flag(atomicRf)
+        assert_eq(flagAfter, beforeRf)
+        flagAfter = door_open_flag(atomicRr)
+        assert_eq(flagAfter, beforeRr)
+        flagAfter = door_open_flag(atomic)
+        assert_eq(flagAfter, beforeLf)
+        flagAfter = door_open_flag(atomicLr)
+        assert_eq(flagAfter, beforeLr)
+    end
+
     function test_invalid_handle
         set_car_door_window_state {car} 0x7FFFFFFF {door} 10 {windowState} true
     end
+end
+
+function get_door_component(carHandle: int, name: string): int
+    int comp = 0
+    comp = get_car_component {self} carHandle {name} name
+    return comp
+end
+
+function get_door_atomic(comp: int): int
+    int atomic = 0
+    atomic = get_component_object {component} comp {object} 0
+    return atomic
+end
+
+function door_open_flag(atomic: int): int
+    int flag = 0
+    flag = get_object_atomic_flag {object} atomic {atomicFlag} VISIBILITY_FLAG_WINDOW_OPEN
+    return flag
 end
 
 function SpawnCar(modelIdx: int): int

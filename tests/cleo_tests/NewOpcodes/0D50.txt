@@ -1,0 +1,127 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D50'
+test("0D50 (draw_temporary_shadow)", tests)
+terminate_this_custom_script
+
+const ADDR_SHADOWS_COUNT = 0xC403DC
+const ADDR_SHADOWS_ARRAY = 0xC40430
+const ADDR_SHADOW_PED_TEX = 0xC403E4
+const ADDR_SHADOW_EXPLOSION_TEX = 0xC403F4
+const SHADOW_STRIDE = 0x34
+const MAX_STORED_SHADOWS = 48
+const PNG_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.png"
+
+function tests
+
+    it("should store a shadow with the expected parameters", test_store)
+    it("should map texture index 0 to the explosion texture", test_texture_zero)
+    it("should use a custom texture address for index 11 or higher", test_custom_texture)
+    return
+
+
+    function test_store
+        int before = read_u16_at(ADDR_SHADOWS_COUNT, 0)
+        int after = 0
+        int expected = before
+        int base = 0
+        int actualTexture = 0
+        int expectedTexture = read_u32_at(ADDR_SHADOW_PED_TEX, 0)
+
+        draw_temporary_shadow {type} 1 {pos} 100.0 200.0 300.0 {width} 2.0 {height} 3.0 {rotation} 45.0 {distance} 50.0 {texture} 2 {intensity} 200 {RGB} 10 20 30 {shadowData} 0
+        after = read_u16_at(ADDR_SHADOWS_COUNT, 0)
+        if before < MAX_STORED_SHADOWS
+        then
+            expected += 1
+        end
+        assert_eq(after, expected)
+
+        if before < MAX_STORED_SHADOWS
+        then
+            base = ADDR_SHADOWS_ARRAY
+            int offset = before * SHADOW_STRIDE
+            base += offset
+
+            expect_u32_at(base, 0, 0x42C80000)
+            expect_u32_at(base, 4, 0x43480000)
+            expect_u32_at(base, 8, 0x43960000)
+            expect_u16_at(base, 0x2C, 200)
+            expect_u8_at(base, 0x2E, 1)
+            expect_u8_at(base, 0x2F, 10)
+            expect_u8_at(base, 0x30, 20)
+            expect_u8_at(base, 0x31, 30)
+            actualTexture = read_u32_at(base, 0x24)
+            assert_eq(actualTexture, expectedTexture)
+        end
+    end
+
+    function test_texture_zero
+        int before = read_u16_at(ADDR_SHADOWS_COUNT, 0)
+        int base = 0
+        int actualTexture = 0
+        int expectedTexture = read_u32_at(ADDR_SHADOW_EXPLOSION_TEX, 0)
+
+        draw_temporary_shadow {type} 2 {pos} 400.0 500.0 600.0 {width} 1.0 {height} 1.0 {rotation} 0.0 {distance} 20.0 {texture} 0 {intensity} 128 {RGB} 255 255 255 {shadowData} 0
+        if before < MAX_STORED_SHADOWS
+        then
+            base = ADDR_SHADOWS_ARRAY
+            int offset = before * SHADOW_STRIDE
+            base += offset
+
+            expect_u8_at(base, 0x2E, 2)
+            actualTexture = read_u32_at(base, 0x24)
+            assert_eq(actualTexture, expectedTexture)
+        end
+    end
+
+    function test_custom_texture
+        int texPtr = 0
+        int before = 0
+        int base = 0
+        int actualTexture = 0
+
+        texPtr = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(texPtr)
+
+        before = read_u16_at(ADDR_SHADOWS_COUNT, 0)
+        draw_temporary_shadow {type} 1 {pos} 700.0 800.0 900.0 {width} 1.0 {height} 1.0 {rotation} 0.0 {distance} 20.0 {texture} texPtr {intensity} 128 {RGB} 255 255 255 {shadowData} 0
+        if before < MAX_STORED_SHADOWS
+        then
+            base = ADDR_SHADOWS_ARRAY
+            int offset = before * SHADOW_STRIDE
+            base += offset
+
+            actualTexture = read_u32_at(base, 0x24)
+            assert_eq(actualTexture, texPtr)
+        end
+        clean_loaded_texture {self} texPtr
+    end
+end
+
+function expect_u8_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    assert_eq(value, expected)
+end
+
+function expect_u16_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 2
+    assert_eq(value, expected)
+end
+
+function expect_u32_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    assert_eq(value, expected)
+end
+
+function read_u16_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 2
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
+end

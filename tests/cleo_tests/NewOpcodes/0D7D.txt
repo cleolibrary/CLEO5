@@ -7,9 +7,12 @@ test("0D7D (clean_loaded_texture)", tests)
 terminate_this_custom_script
 
 const PNG_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.png"
+const BMP_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.bmp"
+const DDS_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.dds"
 
 function tests
     it("should free a loaded texture and allow loading again", test_clean)
+    it("should clean BMP and DDS textures", test_clean_bmp_dds)
     it("should ignore null and unknown texture pointers", test_unknown)
     return
 
@@ -25,6 +28,30 @@ function tests
         assert_result_true()
         assert_ptr(tex2)
         clean_loaded_texture {self} tex2
+    end
+
+    function test_clean_bmp_dds
+        int bmpTex = 0x666
+        int ddsTex = 0x666
+        int bmpTex2 = 0x666
+        int ddsTex2 = 0x666
+        bmpTex = load_texture_from_bmp_file {bmp} BMP_PATH {mask} ""
+        assert_result_true()
+        assert_ptr(bmpTex)
+        clean_loaded_texture {self} bmpTex
+        bmpTex2 = load_texture_from_bmp_file {bmp} BMP_PATH {mask} ""
+        assert_result_true()
+        assert_ptr(bmpTex2)
+        clean_loaded_texture {self} bmpTex2
+
+        ddsTex = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        assert_ptr(ddsTex)
+        clean_loaded_texture {self} ddsTex
+        ddsTex2 = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        assert_ptr(ddsTex2)
+        clean_loaded_texture {self} ddsTex2
     end
 
     function test_unknown

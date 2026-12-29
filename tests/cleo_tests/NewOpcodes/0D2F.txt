@@ -10,6 +10,7 @@ function tests
     it("should read an integer from another script's local variable", test_read)
     it("should read zero or default from an unwritten slot consistently", test_unwritten)
     it("should read a negative value back unchanged", test_negative)
+    it("should read a float value back unchanged", test_float)
     xit("should reject an invalid thread pointer (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -57,6 +58,23 @@ function tests
             value = 0
             value = get_thread_var {address} child {varIndex} 31
             assert_eq(value, -12345)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_float
+        int child = 0
+        float fvalue = 0.0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 30 {value} 3.25
+            fvalue = 0.0
+            fvalue = get_thread_var {address} child {varIndex} 30
+            assert_rangef(fvalue, 3.24, 3.26)
             terminate_script {address} child
             wait 0
         else

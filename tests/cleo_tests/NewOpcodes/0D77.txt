@@ -16,6 +16,7 @@ function tests
     after_each(@cleanup)
 
     it("should set the atomic flags byte to 0 when hidden and 4 when shown", test_flags)
+    it("should hide for any non-zero value and replace every flag bit", test_nonzero_and_replace)
     return
 
     :setup
@@ -63,6 +64,28 @@ function tests
         hide_object_atomic {objectAtomic} atomic {hide} false
         flags = read_memory_with_offset {address} atomic {offset} 2 {size} 1
         assert_eq(flags, 4)
+    end
+
+    function test_nonzero_and_replace
+        int buf = allocate_memory {size} 16
+        int flags = -1
+
+        write_memory {address} buf {size} 16 {value} 0 {vp} false
+        write_memory_with_offset {address} buf {offset} 2 {size} 1 {value} 0x06
+        hide_object_atomic {objectAtomic} buf {hide} 0
+        flags = read_memory_with_offset {address} buf {offset} 2 {size} 1
+        assert_eq(flags, 4)
+
+        write_memory_with_offset {address} buf {offset} 2 {size} 1 {value} 0x06
+        hide_object_atomic {objectAtomic} buf {hide} 2
+        flags = read_memory_with_offset {address} buf {offset} 2 {size} 1
+        assert_eq(flags, 0)
+
+        write_memory_with_offset {address} buf {offset} 2 {size} 1 {value} 0x06
+        hide_object_atomic {objectAtomic} buf {hide} -1
+        flags = read_memory_with_offset {address} buf {offset} 2 {size} 1
+        assert_eq(flags, 0)
+        free_memory {address} buf
     end
 end
 

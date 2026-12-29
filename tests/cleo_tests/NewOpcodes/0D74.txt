@@ -15,6 +15,7 @@ function tests
     after_each(@cleanup)
 
     it("should return a non-null parent frame different from the component", test_parent)
+    it("should return 0 for the root frame", test_root_parent)
     xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -50,6 +51,17 @@ function tests
         parent = get_component_parent_component {self} comp
         assert_ptr(parent)
         assert_neq(parent, comp)
+    end
+
+    function test_root_parent(carHandle: int, comp: int)
+        int parent = 0x666
+        assert(carHandle)
+        assert(comp)
+        parent = get_component_parent_component {self} comp
+        while parent <> 0
+            parent = get_component_parent_component {self} parent
+        end
+        assert_eq(parent, 0)
     end
 
     function test_invalid_pointer

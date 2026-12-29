@@ -1,0 +1,37 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D58'
+test("0D58 (get_sun_size)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should return positive core and glow sizes", test_sizes)
+    it("should keep the glow to core ratio", test_ratio)
+    return
+
+
+    function test_sizes
+        float core = -1.0
+        float glow = -1.0
+
+        core, glow = get_sun_size
+        assert_rangef(core, 0.001, 100.0)
+        assert_rangef(glow, 0.001, 200.0)
+    end
+
+    function test_ratio
+        float core = 0.0
+        float glow = 0.0
+        float ratio = 0.0
+
+        core, glow = get_sun_size
+        assert_rangef(core, 0.001, 100.0)
+        ratio = glow
+        ratio /= core
+        // glow = size * 6.0, core = size * 2.7335
+        assert_rangef(ratio, 2.194, 2.196)
+    end
+end

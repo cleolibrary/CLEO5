@@ -10,6 +10,7 @@ function tests
     it("should write an integer into another script's local variable", test_write)
     it("should not touch the neighbouring variable slot", test_neighbour)
     it("should overwrite an existing value", test_overwrite)
+    it("should preserve a float value", test_float)
     xit("should reject an invalid thread pointer (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -60,6 +61,22 @@ function tests
             set_thread_var {address} child {varIndex} 31 {value} 0
             value = get_thread_var {address} child {varIndex} 31
             assert_eq(value, 0)
+            terminate_script {address} child
+            wait 0
+        else
+            assert(false)
+        end
+    end
+
+    function test_float
+        int child = 0
+        float fvalue = 0.0
+        if child = CreateCustomScriptFromLabel(@idle_loop)
+        then
+            wait 0
+            set_thread_var {address} child {varIndex} 30 {value} 12.5
+            fvalue = get_thread_var {address} child {varIndex} 30
+            assert_rangef(fvalue, 12.49, 12.51)
             terminate_script {address} child
             wait 0
         else

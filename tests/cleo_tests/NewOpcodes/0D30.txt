@@ -14,6 +14,7 @@ function tests
     it("should find a bone by name from a string variable", test_by_string_var)
     it("should fail for a missing name or empty name", test_missing)
     it("should return the first bone for numeric index 0", test_numeric)
+    it("should accept numeric PedBone values 1 to 54", test_numeric_bones)
     xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
     return
 
@@ -58,6 +59,18 @@ function tests
         bone = get_char_bone {char} $scplayer {bone} 0
         assert_result_true()
         assert_ptr(bone)
+    end
+
+    function test_numeric_bones
+        int bone1 = 0x666
+        int bone54 = 0x666
+        bone1 = get_char_bone {char} $scplayer {bone} 1
+        assert_result_true()
+        assert_ptr(bone1)
+        bone54 = get_char_bone {char} $scplayer {bone} 54
+        assert_result_true()
+        assert_ptr(bone54)
+        assert_neq(bone1, bone54)
     end
 
     function test_invalid_handle

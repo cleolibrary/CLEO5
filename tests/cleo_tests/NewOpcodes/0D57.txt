@@ -1,0 +1,55 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D57'
+test("0D57 (get_sun_world_coors)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should write a boolean condition and three coordinates", test_coords)
+    it("should overwrite sentinel outputs", test_sentinel)
+    return
+
+
+    function test_coords
+        float x = -1.0
+        float y = -1.0
+        float z = -1.0
+        int ok = -1
+
+        if
+            get_sun_world_coors store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+
+        assert_range(ok, 0, 1)
+        assert_rangef(x, -100000.0, 100000.0)
+        assert_rangef(y, -100000.0, 100000.0)
+        assert_rangef(z, -100000.0, 100000.0)
+    end
+
+    function test_sentinel
+        float x = -666.0
+        float y = -666.0
+        float z = -666.0
+        int ok = -1
+
+        if
+            get_sun_world_coors store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+
+        assert_range(ok, 0, 1)
+        assert_neqf(x, -666.0)
+        assert_neqf(y, -666.0)
+        assert_neqf(z, -666.0)
+    end
+end

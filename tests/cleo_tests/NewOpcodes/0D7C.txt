@@ -10,12 +10,36 @@ const DDS_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.dds"
 
 function tests
     it("should load a DDS image", test_load)
+    it("should create a new texture on every call", test_new_each_time)
+    it("should strip the last four characters of the path", test_strip_last_four)
     it("should fail for a missing, empty or too-short path", test_missing)
     return
 
     function test_load
         int tex = 0x666
         tex = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_new_each_time
+        int tex1 = 0x666
+        int tex2 = 0x666
+        tex1 = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        tex2 = load_texture_from_dds_file {dds} DDS_PATH
+        assert_result_true()
+        assert_ptr(tex1)
+        assert_ptr(tex2)
+        assert_neq(tex1, tex2)
+        clean_loaded_texture {self} tex1
+        clean_loaded_texture {self} tex2
+    end
+
+    function test_strip_last_four
+        int tex = 0x666
+        tex = load_texture_from_dds_file {dds} "cleo\cleo_tests\NewOpcodes\fixtures\test.xyz"
         assert_result_true()
         assert_ptr(tex)
         clean_loaded_texture {self} tex

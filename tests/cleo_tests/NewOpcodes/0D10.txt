@@ -15,6 +15,7 @@ function tests
 
     it("should accept valid alpha values on a character", test_alpha)
     it("should accept the 0 and 255 boundaries", test_bounds)
+    it("should change the material alpha of the ped", test_alpha_effect)
     xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
     return
 
@@ -51,9 +52,63 @@ function tests
         assert_result_true()
     end
 
+    function test_alpha_effect(ped: int)
+        int before = -1
+        int after = -1
+        assert(ped)
+        before = read_ped_material_alpha($scplayer)
+        assert_range(before, 0, 255)
+        set_char_model_alpha {char} $scplayer {alpha} 77
+        assert_result_true()
+        after = read_ped_material_alpha($scplayer)
+        assert_eq(after, 77)
+        set_char_model_alpha {char} $scplayer {alpha} 255
+        assert_result_true()
+        after = read_ped_material_alpha($scplayer)
+        assert_eq(after, 255)
+    end
+
     function test_invalid_handle
         set_char_model_alpha {char} 0x7FFFFFFF {alpha} 128
     end
+end
+
+function read_ped_material_alpha(pedHandle: int): int
+    int ptr = 0
+    int clump = 0
+    int head = 0
+    int link = 0
+    int atomic = 0
+    int geometry = 0
+    int materials = 0
+    int material = 0
+    int alpha = -1
+    ptr = get_ped_pointer {char} pedHandle
+    clump = read_u32_at(ptr, 0x18)
+    head = clump
+    head += 8
+    link = read_u32_at(clump, 8)
+    if link == head
+    then
+        return -1
+    end
+    atomic = link
+    atomic -= 0x40
+    geometry = read_u32_at(atomic, 0x18)
+    materials = read_u32_at(geometry, 0x20)
+    material = read_u32_at(materials, 0)
+    alpha = read_u8_at(material, 7)
+    return alpha
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
 end
 
 function SpawnPed(modelIdx: int): int

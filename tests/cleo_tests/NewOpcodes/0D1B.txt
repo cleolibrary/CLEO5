@@ -17,6 +17,8 @@ function tests
     it("should return vehicle type and a class pointer for a car", test_car)
     it("should return ped type and a class pointer for the player", test_player)
     it("should return the same class for two cars of the same model", test_same_class)
+    it("should return object type and class for an object", test_object)
+    it("should report different classes for the player and a civilian ped", test_ped_class)
     return
 
     :setup
@@ -71,6 +73,44 @@ function tests
         assert_range(entityClass, 0x400000, 0x7FFFFFFF)
     end
 
+    function test_object
+        int objectHandle = 0
+        int entityPtr = 0
+        int entityType = -1
+        int entityClass = -1
+        objectHandle = SpawnObject(333)
+        assert(objectHandle)
+        entityPtr = get_object_pointer {handle} objectHandle
+        assert_ptr(entityPtr)
+        entityType, entityClass = get_entity_type_and_class {entity} entityPtr
+        assert_eq(entityType, 4) // EntityTypes.Object
+        assert_ptr(entityClass)
+        assert_range(entityClass, 0x400000, 0x7FFFFFFF)
+        delete_object objectHandle
+    end
+
+    function test_ped_class
+        int pedHandle = 0
+        int pedPtr = 0
+        int pedType = -1
+        int pedClass = -1
+        int playerClass = -1
+        int playerType = -1
+        int playerPtr = 0
+        pedHandle = SpawnPed(7)
+        assert(pedHandle)
+        pedPtr = get_ped_pointer {char} pedHandle
+        assert_ptr(pedPtr)
+        pedType, pedClass = get_entity_type_and_class {entity} pedPtr
+        playerPtr = get_ped_pointer {char} $scplayer
+        assert_ptr(playerPtr)
+        playerType, playerClass = get_entity_type_and_class {entity} playerPtr
+        assert_eq(pedType, 3)
+        assert_eq(playerType, 3)
+        assert_neq(pedClass, playerClass)
+        delete_char pedHandle
+    end
+
     function test_same_class(carHandle: int, carHandle2: int)
         int ptr1 = 0
         int ptr2 = 0
@@ -93,6 +133,34 @@ function tests
         assert_eq(type2, 2)
         assert_eq(class1, class2)
     end
+end
+
+function SpawnPed(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int pedHandle = create_char {type} PedType.CivMale {model} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return pedHandle
+end
+
+function SpawnObject(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int objectHandle = create_object {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return objectHandle
 end
 
 function SpawnCar(modelIdx: int): int

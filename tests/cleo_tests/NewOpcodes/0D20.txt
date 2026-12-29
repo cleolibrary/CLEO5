@@ -15,6 +15,7 @@ function tests
     after_each(@cleanup)
 
     it("should return the next sibling frame under the same parent", test_next)
+    it("should return 0 at the end of a sibling list", test_end_of_list)
     xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -63,6 +64,17 @@ function tests
 
         nextParent = get_component_parent_component {self} next
         assert_eq(nextParent, parent)
+    end
+
+    function test_end_of_list(carHandle: int, comp: int)
+        int next = 0x666
+        assert(carHandle)
+        assert(comp)
+        next = get_component_next_component {self} comp
+        while next <> 0
+            next = get_component_next_component {self} next
+        end
+        assert_eq(next, 0)
     end
 
     function test_invalid_pointer

@@ -17,6 +17,9 @@ function tests
 
     it("should return the texture pointer of the first material", test_material0)
     it("should fail for an out-of-range material index", test_out_of_range)
+    it("should fail for an atomic with no geometry", test_no_geometry)
+    it("should return true and 0 for a material without a texture", test_no_texture)
+    it("should return the material texture pointer", test_fake_texture)
     xit("should reject a null atomic (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -76,6 +79,61 @@ function tests
         texPtr = get_object_atomic_material_texture {object} atomic {material} -1
         assert_result_false()
         assert_eq(texPtr, 0)
+    end
+
+    function test_no_geometry
+        int fakeAtomic = allocate_memory {size} 64
+        int texPtr = 0x666
+        write_memory {address} fakeAtomic {size} 64 {value} 0 {vp} false
+        texPtr = get_object_atomic_material_texture {object} fakeAtomic {material} 0
+        assert_result_false()
+        assert_eq(texPtr, 0)
+        free_memory {address} fakeAtomic
+    end
+
+    function test_no_texture
+        int fakeAtomic = allocate_memory {size} 64
+        int fakeGeometry = allocate_memory {size} 64
+        int fakeMaterial = allocate_memory {size} 16
+        int materialArray = allocate_memory {size} 4
+        int texPtr = 0x666
+        write_memory {address} fakeAtomic {size} 64 {value} 0 {vp} false
+        write_memory {address} fakeGeometry {size} 64 {value} 0 {vp} false
+        write_memory {address} fakeMaterial {size} 16 {value} 0 {vp} false
+        write_memory_with_offset {address} fakeAtomic {offset} 0x18 {size} 4 {value} fakeGeometry
+        write_memory_with_offset {address} fakeGeometry {offset} 0x20 {size} 4 {value} materialArray
+        write_memory_with_offset {address} fakeGeometry {offset} 0x24 {size} 4 {value} 1
+        write_memory_with_offset {address} materialArray {offset} 0 {size} 4 {value} fakeMaterial
+        texPtr = get_object_atomic_material_texture {object} fakeAtomic {material} 0
+        assert_result_true()
+        assert_eq(texPtr, 0)
+        free_memory {address} materialArray
+        free_memory {address} fakeMaterial
+        free_memory {address} fakeGeometry
+        free_memory {address} fakeAtomic
+    end
+
+    function test_fake_texture
+        int fakeAtomic = allocate_memory {size} 64
+        int fakeGeometry = allocate_memory {size} 64
+        int fakeMaterial = allocate_memory {size} 16
+        int materialArray = allocate_memory {size} 4
+        int texPtr = 0x666
+        write_memory {address} fakeAtomic {size} 64 {value} 0 {vp} false
+        write_memory {address} fakeGeometry {size} 64 {value} 0 {vp} false
+        write_memory {address} fakeMaterial {size} 16 {value} 0 {vp} false
+        write_memory_with_offset {address} fakeAtomic {offset} 0x18 {size} 4 {value} fakeGeometry
+        write_memory_with_offset {address} fakeGeometry {offset} 0x20 {size} 4 {value} materialArray
+        write_memory_with_offset {address} fakeGeometry {offset} 0x24 {size} 4 {value} 1
+        write_memory_with_offset {address} materialArray {offset} 0 {size} 4 {value} fakeMaterial
+        write_memory_with_offset {address} fakeMaterial {offset} 0 {size} 4 {value} 0x12345678
+        texPtr = get_object_atomic_material_texture {object} fakeAtomic {material} 0
+        assert_result_true()
+        assert_eq(texPtr, 0x12345678)
+        free_memory {address} materialArray
+        free_memory {address} fakeMaterial
+        free_memory {address} fakeGeometry
+        free_memory {address} fakeAtomic
     end
 
     function test_invalid_pointer

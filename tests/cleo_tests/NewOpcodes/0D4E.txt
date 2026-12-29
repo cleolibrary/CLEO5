@@ -16,6 +16,7 @@ function tests
     it("should read 1 and 2 byte fields", test_read_small)
     it("should read 3 bytes", test_read_three)
     it("should read a C string into a string variable", test_read_string)
+    it("should return 0 for an integer read with size 0", test_zero_size)
     xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -70,6 +71,12 @@ function tests
         longstring valueText = "initial"
         valueText = get_struct_field {struct} base {offset} 8 {size} 0
         assert_eqs(valueText, "hello")
+    end
+
+    function test_zero_size(base: int)
+        int value = 0x666
+        value = get_struct_field {struct} base {offset} 0 {size} 0
+        assert_eq(value, 0)
     end
 
     function test_invalid_pointer

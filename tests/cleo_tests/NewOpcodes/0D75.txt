@@ -15,6 +15,7 @@ function tests
     after_each(@cleanup)
 
     it("should count the atomic objects attached to the component", test_count)
+    it("should return the exact number of objects reachable with GET_COMPONENT_OBJECT", test_matches_objects)
     xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -53,6 +54,29 @@ function tests
         object0 = get_component_object {component} comp {object} 0
         assert_result_true()
         assert_ptr(object0)
+    end
+
+    function test_matches_objects(carHandle: int, comp: int)
+        int numObjects = -1
+        int index = 0
+        int obj = 0
+        int found = 0
+        assert(carHandle)
+        assert(comp)
+        numObjects = get_component_num_objects {self} comp
+        assert_range(numObjects, 1, 100)
+        while index < numObjects
+            if obj = get_component_object {component} comp {object} index
+            then
+                found += 1
+            end
+            index += 1
+        end
+        assert_eq(found, numObjects)
+        obj = 0x666
+        obj = get_component_object {component} comp {object} numObjects
+        assert_result_false()
+        assert_eq(obj, 0)
     end
 
     function test_invalid_pointer

@@ -15,6 +15,8 @@ function tests
 
     it("should accept valid alpha values on an object", test_alpha)
     it("should accept the 0 and 255 boundaries", test_bounds)
+    it("should change the material alpha of the object", test_alpha_effect)
+    it("should return false for an object without a rendered object", test_no_rw_object)
     xit("should reject an invalid object handle (disabled: crashes current plugin)", test_invalid_handle)
     return
 
@@ -50,9 +52,60 @@ function tests
         assert_result_true()
     end
 
+    function test_alpha_effect(objectHandle: int)
+        int before = -1
+        int after = -1
+        assert(objectHandle)
+        before = read_object_material_alpha(objectHandle)
+        assert_range(before, 0, 255)
+        set_object_model_alpha {object} objectHandle {alpha} 77
+        assert_result_true()
+        after = read_object_material_alpha(objectHandle)
+        assert_eq(after, 77)
+        set_object_model_alpha {object} objectHandle {alpha} 255
+        assert_result_true()
+        after = read_object_material_alpha(objectHandle)
+        assert_eq(after, 255)
+    end
+
+    function test_no_rw_object
+        int obj = SpawnObject(333)
+        assert(obj)
+        wait {time} 0
+        set_object_model_alpha {object} obj {alpha} 128
+        assert_result_false()
+        delete_object obj
+    end
+
     function test_invalid_handle
         set_object_model_alpha {object} 0x7FFFFFFF {alpha} 128
     end
+end
+
+function read_object_material_alpha(objHandle: int): int
+    int ptr = 0
+    int rw = 0
+    int geometry = 0
+    int materials = 0
+    int material = 0
+    int alpha = -1
+    ptr = get_object_pointer {handle} objHandle
+    rw = read_u32_at(ptr, 0x18)
+    geometry = read_u32_at(rw, 0x18)
+    materials = read_u32_at(geometry, 0x20)
+    material = read_u32_at(materials, 0)
+    alpha = read_u8_at(material, 7)
+    return alpha
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
 end
 
 function SpawnObject(modelIdx: int): int

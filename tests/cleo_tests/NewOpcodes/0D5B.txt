@@ -1,0 +1,88 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5B'
+test("0D5B (draw_spotlight)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should accept a valid spotlight", test_valid)
+    it("should accept the 100th spotlight of a frame", test_bounds)
+    it("should reject spotlights when the per-frame queue is full", test_queue_full)
+    it("should reset the queue on the next frame", test_next_frame)
+    return
+
+
+    function test_valid
+        int ok = -1
+
+        if
+            draw_spotlight {from} 0.0 0.0 50.0 {to} 0.0 0.0 0.0 {baseRadius} 1.0 {targetRadius} 5.0 {enableShadow} true {shadowIntensity} 1 {flag1} true {flag2} true
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+
+    function test_bounds
+        int accepted = 0
+        int i = 0
+
+        while i < 100
+            if
+                draw_spotlight {from} -100.0 200.0 30.0 {to} -100.0 200.0 0.0 {baseRadius} 0.5 {targetRadius} 10.0 {enableShadow} false {shadowIntensity} 255 {flag1} false {flag2} false
+            then
+                accepted += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 100)
+    end
+
+    function test_queue_full
+        int accepted = 0
+        int rejected = 0
+        int i = 0
+
+        while i < 101
+            if
+                draw_spotlight {from} 0.0 0.0 50.0 {to} 0.0 0.0 0.0 {baseRadius} 1.0 {targetRadius} 5.0 {enableShadow} true {shadowIntensity} 1 {flag1} true {flag2} true
+            then
+                accepted += 1
+            else
+                rejected += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 100)
+        assert_eq(rejected, 1)
+    end
+
+    function test_next_frame
+        int ok = -1
+
+        if
+            draw_spotlight {from} 10.0 20.0 30.0 {to} 10.0 20.0 0.0 {baseRadius} 1.0 {targetRadius} 5.0 {enableShadow} true {shadowIntensity} 1 {flag1} true {flag2} true
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+
+        wait 0
+        ok = -1
+        if
+            draw_spotlight {from} 10.0 20.0 30.0 {to} 10.0 20.0 0.0 {baseRadius} 1.0 {targetRadius} 5.0 {enableShadow} true {shadowIntensity} 1 {flag1} true {flag2} true
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+end

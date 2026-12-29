@@ -35,13 +35,34 @@ function tests
     return
 
     function test_alpha(carHandle: int)
+        int doorComp = 0
+        int wheelComp = 0
+        int wheelBefore = -1
+        int doorAlpha = -1
+        int wheelAlpha = -1
+
         assert(carHandle)
+        doorComp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        wheelComp = get_car_component {self} carHandle {name} "wheel_lf_dummy"
+        assert(doorComp)
+        assert(wheelComp)
+        wheelBefore = read_component_material_alpha(carHandle, "wheel_lf_dummy")
         set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 100
         assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        wheelAlpha = read_component_material_alpha(carHandle, "wheel_lf_dummy")
+        assert_eq(doorAlpha, 100)
+        assert_eq(wheelAlpha, wheelBefore)
         set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 0
         assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        assert_eq(doorAlpha, 0)
         set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 255
         assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        wheelAlpha = read_component_material_alpha(carHandle, "wheel_lf_dummy")
+        assert_eq(doorAlpha, 255)
+        assert_eq(wheelAlpha, wheelBefore)
     end
 
     function test_missing(carHandle: int)
@@ -54,6 +75,32 @@ function tests
     function test_invalid_handle
         set_car_component_model_alpha {self} 0x7FFFFFFF {componentName} "door_lf_dummy" {alpha} 100
     end
+end
+
+function read_component_material_alpha(carHandle: int, compName: string): int
+    int comp = 0
+    int obj = 0
+    int geometry = 0
+    int materials = 0
+    int material = 0
+    int alpha = -1
+    comp = get_car_component {self} carHandle {name} compName
+    obj = get_component_object {component} comp {object} 0
+    geometry = read_u32_at(obj, 0x18)
+    materials = read_u32_at(geometry, 0x20)
+    material = read_u32_at(materials, 0)
+    alpha = read_u8_at(material, 7)
+    return alpha
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
 end
 
 function SpawnCar(modelIdx: int): int

@@ -1,0 +1,33 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5A'
+test("0D5A (get_trafficlights_current_color)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should return green, yellow or red for both directions", test_colors)
+    it("should overwrite sentinel outputs", test_sentinel)
+    return
+
+
+    function test_colors
+        int ns = -1
+        int we = -1
+
+        ns, we = get_trafficlights_current_color
+        assert_range(ns, 0, 2)
+        assert_range(we, 0, 2)
+    end
+
+    function test_sentinel
+        int ns = 0x666
+        int we = 0x666
+
+        ns, we = get_trafficlights_current_color
+        assert_neq(ns, 0x666)
+        assert_neq(we, 0x666)
+    end
+end

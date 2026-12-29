@@ -1,0 +1,88 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D66'
+test("0D66 (print_temporary_text_ex)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should accept the full extended parameter set", test_full)
+    it("should accept all alignments and font styles", test_align_style)
+    it("should reject prints when the per-frame queue is full", test_queue_full)
+    it("should reset the queue on the next frame", test_next_frame)
+    return
+
+
+    function test_full
+        int ok = -1
+
+        if
+            print_temporary_text_ex {text} "Hello" {x} 50.0 {y} 100.0 {widthScale} 1.0 {heightScale} 1.0 {style} 0 {prop} true {align} 1 {wrap} 600.0 {justify} false {color} 255 128 64 255 {outline} 1 {shadow} 0 {dropColor} 0 0 0 255 {background} true {backColor} 10 20 30 128
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+
+    function test_align_style
+        int accepted = 0
+        int index = 0
+
+        while index < 3
+            if
+                print_temporary_text_ex {text} "Align" {x} 100.0 {y} 200.0 {widthScale} 0.75 {heightScale} 0.75 {style} 2 {prop} false {align} index {wrap} 400.0 {justify} true {color} 1 2 3 4 {outline} 0 {shadow} 2 {dropColor} 5 6 7 8 {background} false {backColor} 0 0 0 0
+            then
+                accepted += 1
+            end
+            index += 1
+        end
+        assert_eq(accepted, 3)
+    end
+
+    function test_queue_full
+        int accepted = 0
+        int rejected = 0
+        int i = 0
+
+        while i < 101
+            if
+                print_temporary_text_ex {text} "full" {x} 50.0 {y} 50.0 {widthScale} 1.0 {heightScale} 1.0 {style} 0 {prop} true {align} 1 {wrap} 600.0 {justify} false {color} 255 255 255 255 {outline} 1 {shadow} 0 {dropColor} 0 0 0 255 {background} false {backColor} 0 0 0 0
+            then
+                accepted += 1
+            else
+                rejected += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 100)
+        assert_eq(rejected, 1)
+    end
+
+    function test_next_frame
+        int ok = -1
+
+        if
+            print_temporary_text_ex {text} "frame" {x} 20.0 {y} 30.0 {widthScale} 1.0 {heightScale} 1.0 {style} 1 {prop} true {align} 1 {wrap} 600.0 {justify} false {color} 255 255 255 255 {outline} 1 {shadow} 0 {dropColor} 0 0 0 255 {background} false {backColor} 0 0 0 0
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+
+        wait 0
+        ok = -1
+        if
+            print_temporary_text_ex {text} "frame" {x} 20.0 {y} 30.0 {widthScale} 1.0 {heightScale} 1.0 {style} 1 {prop} true {align} 1 {wrap} 600.0 {justify} false {color} 255 255 255 255 {outline} 1 {shadow} 0 {dropColor} 0 0 0 255 {background} false {backColor} 0 0 0 0
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+end

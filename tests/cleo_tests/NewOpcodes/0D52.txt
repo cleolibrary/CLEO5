@@ -1,0 +1,113 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D52'
+test("0D52 (draw_temporary_light)", tests)
+terminate_this_custom_script
+
+const ADDR_NUM_LIGHTS = 0xC3F0D0
+const ADDR_LIGHTS = 0xC3F0E0
+const LIGHT_STRIDE = 0x30
+const MAX_POINT_LIGHTS = 32
+
+function tests
+    it("should add a point light with the expected parameters", test_store)
+    it("should accept every light type", test_types)
+    return
+
+    function test_store
+        float px = 0.0
+        float py = 0.0
+        float pz = 0.0
+        int before = 0
+        int after = 0
+        int expected = 0
+        int base = 0
+        int offset = 0
+
+        px, py, pz = get_offset_from_char_in_world_coords $scplayer {offset} 0.0 0.0 2.0
+        before = read_u32_at(ADDR_NUM_LIGHTS, 0)
+        expected = before
+        draw_temporary_light {type} 0 {pos} px py pz {direction} 0.0 0.0 1.0 {radius} 5.5 {RGB} 255 128 64 {affectEntity} 0
+        after = read_u32_at(ADDR_NUM_LIGHTS, 0)
+        if before < MAX_POINT_LIGHTS
+        then
+            expected += 1
+        end
+        assert_eq(after, expected)
+
+        if before < MAX_POINT_LIGHTS
+        then
+            base = ADDR_LIGHTS
+            offset = before * LIGHT_STRIDE
+            base += offset
+            expect_float_at(base, 0, px, 0.01)
+            expect_float_at(base, 4, py, 0.01)
+            expect_float_at(base, 8, pz, 0.01)
+            expect_u32_at(base, 0xC, 0)
+            expect_u32_at(base, 0x10, 0)
+            expect_u32_at(base, 0x14, 0x3F800000)
+            expect_u32_at(base, 0x18, 0x40B00000)
+            expect_float_at(base, 0x1C, 1.0, 0.001)
+            expect_float_at(base, 0x20, 0.5019608, 0.001)
+            expect_float_at(base, 0x24, 0.2509804, 0.001)
+            expect_u32_at(base, 0x28, 0)
+            expect_u8_at(base, 0x2C, 0)
+            expect_u8_at(base, 0x2D, 0)
+            expect_u8_at(base, 0x2E, 0)
+        end
+    end
+
+    function test_types
+        float px = 0.0
+        float py = 0.0
+        float pz = 0.0
+        float qx = 0.0
+        float qy = 0.0
+        float qz = 0.0
+        int before = 0
+        int after = 0
+        int expected = 0
+
+        px, py, pz = get_offset_from_char_in_world_coords $scplayer {offset} 0.0 0.0 2.0
+        qx, qy, qz = get_offset_from_char_in_world_coords $scplayer {offset} 0.5 0.0 2.0
+        before = read_u32_at(ADDR_NUM_LIGHTS, 0)
+        draw_temporary_light {type} 1 {pos} px py pz {direction} 0.0 0.0 -1.0 {radius} 5.0 {RGB} 255 255 255 {affectEntity} 0
+        draw_temporary_light {type} 2 {pos} qx qy qz {direction} 1.0 0.0 0.0 {radius} 5.0 {RGB} 0 0 0 {affectEntity} 0
+        after = read_u32_at(ADDR_NUM_LIGHTS, 0)
+        expected = before
+        if before < 31
+        then
+            expected += 2
+        end
+        assert_eq(after, expected)
+    end
+end
+
+function expect_u8_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    assert_eq(value, expected)
+end
+
+function expect_u32_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    assert_eq(value, expected)
+end
+
+function expect_float_at(base: int, byteOffset: int, expected: float, tolerance: float)
+    float value = 0.0
+    float minValue = 0.0
+    float maxValue = 0.0
+    read_memory_with_offset {address} base {offset} byteOffset {size} 4 store_to value
+    minValue = expected
+    minValue -= tolerance
+    maxValue = expected
+    maxValue += tolerance
+    assert_rangef(value, minValue, maxValue)
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
+end

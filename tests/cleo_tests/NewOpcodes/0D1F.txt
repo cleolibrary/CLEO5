@@ -15,6 +15,7 @@ function tests
     after_each(@cleanup)
 
     it("should return the first child of a parent frame", test_child)
+    it("should return 0 for a frame with no children", test_no_children)
     xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
     return
 
@@ -60,6 +61,17 @@ function tests
 
         backParent = get_component_parent_component {self} child
         assert_eq(backParent, parent)
+    end
+
+    function test_no_children(carHandle: int, comp: int)
+        int child = 0x666
+        assert(carHandle)
+        assert(comp)
+        child = get_component_child_component {self} comp
+        while child <> 0
+            child = get_component_child_component {self} child
+        end
+        assert_eq(child, 0)
     end
 
     function test_invalid_pointer

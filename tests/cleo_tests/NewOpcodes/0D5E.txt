@@ -1,0 +1,78 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5E'
+test("0D5E (get_vehicle_class_and_subclass)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    int carHandle2 = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the vehicle class and subclass", test_class)
+    it("should return the same values for two cars of the same model", test_same_model)
+    return
+
+    :setup
+        carHandle = SpawnCar(MODEL_TAXI)
+        carHandle2 = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        if
+            does_vehicle_exist {handle} carHandle2
+        then
+            delete_car carHandle2
+        end
+        carHandle = -1
+        carHandle2 = -1
+    return
+
+    function test_class(carHandle: int)
+        int vehicleClass = -1
+        int vehicleSubclass = -1
+
+        assert(carHandle)
+        vehicleClass, vehicleSubclass = get_vehicle_class_and_subclass carHandle
+        assert_eq(vehicleClass, 0) // VEHICLE_AUTOMOBILE
+        assert_range(vehicleSubclass, 0, 12)
+    end
+
+    function test_same_model(carHandle: int, carHandle2: int)
+        int class1 = -1
+        int subclass1 = -1
+        int class2 = -1
+        int subclass2 = -1
+
+        assert(carHandle)
+        assert(carHandle2)
+        class1, subclass1 = get_vehicle_class_and_subclass carHandle
+        class2, subclass2 = get_vehicle_class_and_subclass carHandle2
+        assert_eq(class1, class2)
+        assert_eq(subclass1, subclass2)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

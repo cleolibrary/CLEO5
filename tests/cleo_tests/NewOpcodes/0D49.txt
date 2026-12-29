@@ -18,6 +18,7 @@ function tests
     it("should treat a prefix as different from the longer string", test_prefix)
     it("should compare empty strings and be case sensitive", test_empty_case)
     it("should accept C string buffers passed as pointers", test_buffers)
+    it("should compare inline string literals directly", test_literals)
     return
 
     :setup
@@ -96,6 +97,22 @@ function tests
         result = string_cmp {strA} lower {strB} upper
         assert_result_false()
         assert_neq(result, 0)
+    end
+
+    function test_literals
+        int result = -1
+
+        result = string_cmp {strA} "abc" {strB} "abc"
+        assert_result_true()
+        assert_eq(result, 0)
+
+        result = string_cmp {strA} "abc" {strB} "abd"
+        assert_result_false()
+        assert_range(result, -1000, -1)
+
+        result = string_cmp {strA} "abd" {strB} "abc"
+        assert_result_false()
+        assert_range(result, 1, 1000)
     end
 
     function test_buffers(bufA: int, bufB: int)

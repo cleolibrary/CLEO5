@@ -1,0 +1,80 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5D'
+test("0D5D (set_car_light_damage_status)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should break and repair each light independently", test_each_light)
+    it("should store damage stages 1 to 3", test_stages)
+    return
+
+    :setup
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_each_light(carHandle: int)
+        int lightIndex = 0
+        int damageState = -1
+
+        assert(carHandle)
+        while lightIndex < 4
+            set_car_light_damage_status carHandle {light} lightIndex {damageState} 1
+            damageState = get_car_light_damage_status carHandle {light} lightIndex
+            assert_eq(damageState, 1)
+
+            set_car_light_damage_status carHandle {light} lightIndex {damageState} 0
+            damageState = get_car_light_damage_status carHandle {light} lightIndex
+            assert_eq(damageState, 0)
+            lightIndex += 1
+        end
+    end
+
+    function test_stages(carHandle: int)
+        int stage = 1
+        int damageState = -1
+
+        assert(carHandle)
+        while stage <= 3
+            set_car_light_damage_status carHandle {light} 0 {damageState} stage
+            damageState = get_car_light_damage_status carHandle {light} 0
+            assert_eq(damageState, stage)
+            stage += 1
+        end
+
+        set_car_light_damage_status carHandle {light} 0 {damageState} 0
+        damageState = get_car_light_damage_status carHandle {light} 0
+        assert_eq(damageState, 0)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

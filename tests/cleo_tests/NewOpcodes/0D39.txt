@@ -14,7 +14,9 @@ function tests
     after_each(@cleanup)
 
     it("should return a plausible max health for the player", test_player)
+    it("should keep the max health above a damaged current health", test_max_vs_current)
     it("should return a plausible max health for a spawned ped", test_ped)
+    xit("should reject an invalid character handle (disabled: crashes current plugin)", test_invalid_handle)
     return
 
     :setup
@@ -38,11 +40,40 @@ function tests
         float second = -1.0
 
         maxHealth = get_char_max_health {char} $scplayer
-        assert_rangef(maxHealth, 50.0, 1000.0)
+        assert_rangef(maxHealth, 150.0, 200.0)
 
         second = get_char_max_health {char} $scplayer
-        assert_rangef(second, 50.0, 1000.0)
+        assert_rangef(second, 150.0, 200.0)
         expect_near(second, maxHealth, 0.001)
+    end
+
+    function test_max_vs_current
+        int saved = 0
+        int current = 0
+        float maxHealth = -1.0
+        int greater = 0
+
+        saved = get_char_health $scplayer
+        maxHealth = get_char_max_health {char} $scplayer
+        assert_rangef(maxHealth, 150.0, 200.0)
+        set_char_health $scplayer {health} 50
+        current = get_char_health $scplayer
+        assert_range(current, 49, 51)
+        maxHealth = get_char_max_health {char} $scplayer
+        assert_rangef(maxHealth, 150.0, 200.0)
+        if maxHealth > 50.0
+        then
+            greater = 1
+        else
+            greater = 0
+        end
+        assert_eq(greater, 1)
+        set_char_health $scplayer {health} saved
+    end
+
+    function test_invalid_handle
+        float maxHealth = 0.0
+        maxHealth = get_char_max_health {char} 0x7FFFFFFF
     end
 
     function test_ped(pedHandle: int)

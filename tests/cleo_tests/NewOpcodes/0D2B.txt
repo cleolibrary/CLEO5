@@ -26,10 +26,43 @@ function tests
     function test_count
         int count = -1
         int count2 = -1
+        int e0 = 0
+        int e1 = 0
+        int e2 = 0
+        int e3 = 0
+        int e4 = 0
+        int e5 = 0
+        int nonzero = 0
         count = get_char_num_collided_entities {char} $scplayer
         assert_range(count, 0, 255)
         count2 = get_char_num_collided_entities {char} $scplayer
         assert_range(count2, 0, 255)
+        e0, e1, e2, e3, e4, e5 = get_char_collided_entities {char} $scplayer
+        if e0 <> 0
+        then
+            nonzero += 1
+        end
+        if e1 <> 0
+        then
+            nonzero += 1
+        end
+        if e2 <> 0
+        then
+            nonzero += 1
+        end
+        if e3 <> 0
+        then
+            nonzero += 1
+        end
+        if e4 <> 0
+        then
+            nonzero += 1
+        end
+        if e5 <> 0
+        then
+            nonzero += 1
+        end
+        assert_eq(count, nonzero)
     end
 
     function test_invalid_handle
