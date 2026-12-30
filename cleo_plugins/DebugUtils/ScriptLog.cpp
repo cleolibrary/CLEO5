@@ -298,6 +298,26 @@ void ScriptLog::LogSeparator()
 void ScriptLog::LogNewLine()
 {
     LogAppend('\n');
+
+    //  flush if buffer is at the capacity
+    if (m_logBuffer.size() >= Max_Buff_Size) FlushBuffer();
+}
+
+void ScriptLog::FlushBuffer()
+{
+    switch (state)
+    {
+    case LoggingState::Full:
+        LogWriteFile(); // keep everything, just move it to disk
+        break;
+
+    case LoggingState::OnCrash:
+        m_logBuffer.clear(); // only the current frame is of interest
+        break;
+
+    case LoggingState::Disabled:
+        break;
+    }
 }
 
 bool ScriptLog::LogAppendScriptParam(

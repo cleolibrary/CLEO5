@@ -267,6 +267,9 @@ void ScriptLog::OnBeforeGameProcessed()
 void ScriptLog::OnAfterGameProcessed()
 {
     SetCurrScript(nullptr);
+
+    // Fixes https://github.com/cleolibrary/CLEO5/issues/642
+    FlushBuffer();
 }
 
 void ScriptLog::OnBeforeScriptProcessed(CLEO::CRunningScript* script)
@@ -555,14 +558,7 @@ void ScriptLog::OnBeforeFramePresented()
     // make sure current script does not persists to next render frame
     SetCurrScript(nullptr);
 
-    if (state == LoggingState::Full) LogWriteFile();
-
-    if (state != LoggingState::Full) // keep only current frame
-    {
-        // TODO: thread lock
-        m_logBuffer.clear();
-        // TODO: thread unlock
-    }
+    FlushBuffer();
 }
 
 void ScriptLog::OnAfterWindowFocusChanged(bool active)
