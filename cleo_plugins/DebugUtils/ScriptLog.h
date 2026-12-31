@@ -33,7 +33,7 @@ class ScriptLog
 
   private:
     // One frame worth of tracing data
-    static constexpr size_t Initial_Buff_Size = 256 * 1024; // 256 KB
+    static constexpr size_t Initial_Buff_Size = 256 * 1024;      // 256 KB
     static constexpr size_t Max_Buff_Size     = 4 * 1024 * 1024; // 4 MB
     const char* Script_Indent                 = "    ";
 
