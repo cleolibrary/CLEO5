@@ -33,7 +33,8 @@ class ScriptLog
 
   private:
     // One frame worth of tracing data
-    static constexpr size_t Initial_Buff_Size = 256 * 1024; // 256 KB
+    static constexpr size_t Initial_Buff_Size = 256 * 1024;      // 256 KB
+    static constexpr size_t Max_Buff_Size     = 4 * 1024 * 1024; // 4 MB
     const char* Script_Indent                 = "    ";
 
     static ScriptLog* g_Instance;
@@ -64,6 +65,8 @@ class ScriptLog
     std::string m_logBuffer;
     std::string m_logFilePath;
     std::ofstream m_logFile;
+
+    void FlushBuffer();
 
     void LogLine(const std::string_view& str);
     void LogFormattedLine(const char* format, ...); // slow!
