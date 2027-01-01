@@ -1,0 +1,63 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D3E'
+test("0D3E (get_col_data_depth)", tests)
+terminate_this_custom_script
+
+function tests
+    int col = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the depth stored in the colpoint", test_depth)
+    it("should return negative and zero depth values", test_negative_zero)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        col = allocate_memory {size} 44
+        write_memory {address} col {size} 44 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} col
+        col = 0
+    return
+
+    function test_depth(col: int)
+        float depth = -1.0
+
+        write_float(col, 0x28, 1.5)
+        depth = get_col_data_depth {colPoint} col
+        assert_rangef(depth, 1.499, 1.501)
+
+        write_float(col, 0x28, 0.125)
+        depth = -1.0
+        depth = get_col_data_depth {colPoint} col
+        assert_rangef(depth, 0.124, 0.126)
+    end
+
+    function test_negative_zero(col: int)
+        float depth = -1.0
+
+        write_float(col, 0x28, -2.25)
+        depth = get_col_data_depth {colPoint} col
+        assert_rangef(depth, -2.251, -2.249)
+
+        write_float(col, 0x28, 0.0)
+        depth = -1.0
+        depth = get_col_data_depth {colPoint} col
+        assert_rangef(depth, -0.001, 0.001)
+    end
+
+    function test_invalid_pointer
+        float depth = -1.0
+        depth = get_col_data_depth {colPoint} 0
+    end
+end
+
+function write_float(base: int, byteOffset: int, value: float)
+    write_memory_with_offset {address} base {offset} byteOffset {size} 4 {value} value
+end

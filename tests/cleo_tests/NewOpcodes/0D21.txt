@@ -1,0 +1,84 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D21'
+test("0D21 (get_component_name)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    int comp = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the frame node name", test_name)
+    it("should return another component's own name", test_second_name)
+    xit("should reject a null component (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+        comp = 0
+        if
+            comp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        then
+        else
+            comp = 0
+        end
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+        comp = 0
+    return
+
+    function test_name(carHandle: int, comp: int)
+        longstring value = "sentinel"
+
+        assert(carHandle)
+        assert(comp)
+        value = get_component_name {self} comp
+        assert_eqs(value, "door_lf_dummy")
+    end
+
+    function test_second_name(carHandle: int, comp: int)
+        int wheel = 0
+        longstring value = "sentinel"
+
+        wheel = get_car_component {self} carHandle {name} "wheel_lf_dummy"
+        assert_result_true()
+        assert_ptr(wheel)
+        value = get_component_name {self} wheel
+        assert_eqs(value, "wheel_lf_dummy")
+    end
+
+    function test_invalid_pointer
+        longstring value = "sentinel"
+        value = get_component_name {self} 0
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

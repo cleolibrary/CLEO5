@@ -1,0 +1,118 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D12'
+test("0D12 (set_car_component_model_alpha)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should accept valid alpha values on a carHandle component", test_alpha)
+    it("should fail for a missing component or empty name", test_missing)
+    xit("should reject an invalid carHandle handle (disabled: crashes current plugin)", test_invalid_handle)
+    return
+
+    :setup
+        while not is_player_playing $player1
+            wait 0
+        end
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_alpha(carHandle: int)
+        int doorComp = 0
+        int wheelComp = 0
+        int wheelBefore = -1
+        int doorAlpha = -1
+        int wheelAlpha = -1
+
+        assert(carHandle)
+        doorComp = get_car_component {self} carHandle {name} "door_lf_dummy"
+        wheelComp = get_car_component {self} carHandle {name} "wheel_lf_dummy"
+        assert(doorComp)
+        assert(wheelComp)
+        wheelBefore = read_component_material_alpha(carHandle, "wheel_lf_dummy")
+        set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 100
+        assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        wheelAlpha = read_component_material_alpha(carHandle, "wheel_lf_dummy")
+        assert_eq(doorAlpha, 100)
+        assert_eq(wheelAlpha, wheelBefore)
+        set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 0
+        assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        assert_eq(doorAlpha, 0)
+        set_car_component_model_alpha {self} carHandle {componentName} "door_lf_dummy" {alpha} 255
+        assert_result_true()
+        doorAlpha = read_component_material_alpha(carHandle, "door_lf_dummy")
+        wheelAlpha = read_component_material_alpha(carHandle, "wheel_lf_dummy")
+        assert_eq(doorAlpha, 255)
+        assert_eq(wheelAlpha, wheelBefore)
+    end
+
+    function test_missing(carHandle: int)
+        set_car_component_model_alpha {self} carHandle {componentName} "no_such_component" {alpha} 100
+        assert_result_false()
+        set_car_component_model_alpha {self} carHandle {componentName} "" {alpha} 100
+        assert_result_false()
+    end
+
+    function test_invalid_handle
+        set_car_component_model_alpha {self} 0x7FFFFFFF {componentName} "door_lf_dummy" {alpha} 100
+    end
+end
+
+function read_component_material_alpha(carHandle: int, compName: string): int
+    int comp = 0
+    int obj = 0
+    int geometry = 0
+    int materials = 0
+    int material = 0
+    int alpha = -1
+    comp = get_car_component {self} carHandle {name} compName
+    obj = get_component_object {component} comp {object} 0
+    geometry = read_u32_at(obj, 0x18)
+    materials = read_u32_at(geometry, 0x20)
+    material = read_u32_at(materials, 0)
+    alpha = read_u8_at(material, 7)
+    return alpha
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

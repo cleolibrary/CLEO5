@@ -1,0 +1,34 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D56'
+test("0D56 (get_sun_screen_coors)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should return finite screen coordinates or the 1000000 off-screen value", test_coords)
+    it("should overwrite sentinel outputs", test_sentinel)
+    return
+
+
+    function test_coords
+        float x = -1.0
+        float y = -1.0
+
+        x, y = get_sun_screen_coors
+        // the game uses 1000000.0 when the sun is not projected on screen
+        assert_rangef(x, -2000000.0, 2000000.0)
+        assert_rangef(y, -2000000.0, 2000000.0)
+    end
+
+    function test_sentinel
+        float x = -666.0
+        float y = -666.0
+
+        x, y = get_sun_screen_coors
+        assert_neqf(x, -666.0)
+        assert_neqf(y, -666.0)
+    end
+end

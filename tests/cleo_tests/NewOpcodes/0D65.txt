@@ -1,0 +1,90 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D65'
+test("0D65 (print_temporary_text)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should accept every font style", test_styles)
+    it("should accept the 100th print of a frame", test_bounds)
+    it("should reject prints when the per-frame queue is full", test_queue_full)
+    it("should reset the queue on the next frame", test_next_frame)
+    return
+
+
+    function test_styles
+        int accepted = 0
+        int style = 0
+
+        while style < 4
+            if
+                print_temporary_text {text} "CLEO test" {x} 50.0 {y} 50.0 {widthScale} 1.0 {heightScale} 1.0 {style} style
+            then
+                accepted += 1
+            end
+            style += 1
+        end
+        assert_eq(accepted, 4)
+    end
+
+    function test_bounds
+        int accepted = 0
+        int i = 0
+
+        while i < 100
+            if
+                print_temporary_text {text} "bounds" {x} 10.0 {y} 20.0 {widthScale} 0.5 {heightScale} 1.5 {style} 2
+            then
+                accepted += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 100)
+    end
+
+    function test_queue_full
+        int accepted = 0
+        int rejected = 0
+        int i = 0
+
+        while i < 101
+            if
+                print_temporary_text {text} "full" {x} 50.0 {y} 50.0 {widthScale} 1.0 {heightScale} 1.0 {style} 0
+            then
+                accepted += 1
+            else
+                rejected += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 100)
+        assert_eq(rejected, 1)
+    end
+
+    function test_next_frame
+        int ok = -1
+
+        if
+            print_temporary_text {text} "frame" {x} 20.0 {y} 30.0 {widthScale} 1.0 {heightScale} 1.0 {style} 1
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+
+        wait 0
+        ok = -1
+        if
+            print_temporary_text {text} "frame" {x} 20.0 {y} 30.0 {widthScale} 1.0 {heightScale} 1.0 {style} 1
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+end

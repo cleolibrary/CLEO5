@@ -1,0 +1,58 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D3C'
+test("0D3C (get_col_data_surface)", tests)
+terminate_this_custom_script
+
+function tests
+    int col = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the surface type B byte", test_surface_b)
+    it("should return the full unsigned byte range", test_range)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        col = allocate_memory {size} 44
+        write_memory {address} col {size} 44 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} col
+        col = 0
+    return
+
+    function test_surface_b(col: int)
+        int surface = -1
+
+        // surface A is at 0x20, surface B at 0x24; the getter returns B
+        write_memory_with_offset {address} col {offset} 0x20 {size} 1 {value} 99
+        write_memory_with_offset {address} col {offset} 0x24 {size} 1 {value} 37
+        write_memory_with_offset {address} col {offset} 0x25 {size} 1 {value} 0xEE
+        surface = get_col_data_surface {colpoint} col
+        assert_eq(surface, 37)
+    end
+
+    function test_range(col: int)
+        int surface = -1
+
+        write_memory_with_offset {address} col {offset} 0x24 {size} 1 {value} 0
+        surface = -1
+        surface = get_col_data_surface {colpoint} col
+        assert_eq(surface, 0)
+
+        write_memory_with_offset {address} col {offset} 0x24 {size} 1 {value} 255
+        surface = -1
+        surface = get_col_data_surface {colpoint} col
+        assert_eq(surface, 255)
+    end
+
+    function test_invalid_pointer
+        int surface = -1
+        surface = get_col_data_surface {colpoint} 0
+    end
+end

@@ -1,0 +1,41 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D43'
+test("0D43 (get_txd_id)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should return the slot id of a loaded txd", test_known)
+    it("should return the same id on repeated calls", test_stable)
+    it("should return -1 for an unknown txd name", test_unknown)
+    return
+
+    function test_known
+        int txdId = 0x666
+        load_txd {txd} "nd_get_id_txd" {path} "MODELS\hud.txd"
+        assert_result_true()
+        txdId = get_txd_id {txd} "nd_get_id_txd"
+        assert_range(txdId, 0, 100000)
+    end
+
+    function test_stable
+        int first = -1
+        int second = -1
+        load_txd {txd} "nd_get_id_txd" {path} "MODELS\hud.txd"
+        assert_result_true()
+        first = get_txd_id {txd} "nd_get_id_txd"
+        second = get_txd_id {txd} "nd_get_id_txd"
+        assert_eq(first, second)
+    end
+
+    function test_unknown
+        int txdId = 0x666
+        txdId = get_txd_id {txd} "nd_no_such_txd_xyz"
+        assert_eq(txdId, -1)
+        txdId = 0x666
+        txdId = get_txd_id {txd} ""
+        assert_eq(txdId, -1)
+    end
+end

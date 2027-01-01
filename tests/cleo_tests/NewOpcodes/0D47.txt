@@ -1,0 +1,33 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D47'
+test("0D47 (get_model_txd_id)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should return the txd slot of a valid model", test_known_model)
+    it("should fail and return -1 for an empty model slot", test_empty_model)
+    xit("should reject an out-of-range model id (disabled: source reads out of bounds)", test_invalid_model)
+    return
+
+    function test_known_model
+        int txdId = -1
+        txdId = get_model_txd_id {model} 420 // taxi
+        assert_result_true()
+        assert_range(txdId, 0, 100000)
+    end
+
+    function test_empty_model
+        int txdId = 0x666
+        txdId = get_model_txd_id {model} 19999
+        assert_result_false()
+        assert_eq(txdId, -1)
+    end
+
+    function test_invalid_model
+        int txdId = 0
+        txdId = get_model_txd_id {model} 25000
+    end
+end

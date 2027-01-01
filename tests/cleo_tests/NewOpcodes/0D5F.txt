@@ -1,0 +1,162 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5F'
+test("0D5F (get_vehicle_dummy_posn)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return a local offset for a valid dummy", test_local)
+    it("should convert the dummy to world coordinates", test_world)
+    it("should mirror the x coordinate when invert_x is set", test_invert_x)
+    it("should return false for an out-of-range dummy", test_invalid_dummy)
+    return
+
+    :setup
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_local(carHandle: int)
+        float x = -666.0
+        float y = -666.0
+        float z = -666.0
+        int ok = -1
+
+        assert(carHandle)
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 0 {position} 0 {invertX} false store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+        assert_rangef(x, -20.0, 20.0)
+        assert_rangef(y, -20.0, 20.0)
+        assert_rangef(z, -20.0, 20.0)
+    end
+
+    function test_world(carHandle: int)
+        float x = -666.0
+        float y = -666.0
+        float z = -666.0
+        int ok = -1
+
+        assert(carHandle)
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 0 {position} 2 {invertX} false store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+        assert_rangef(x, -10000.0, 10000.0)
+        assert_rangef(y, -10000.0, 10000.0)
+        assert_rangef(z, -10000.0, 10000.0)
+    end
+
+    function test_invert_x(carHandle: int)
+        float x1 = 0.0
+        float y1 = 0.0
+        float z1 = 0.0
+        float x2 = 0.0
+        float y2 = 0.0
+        float z2 = 0.0
+        float negX = 0.0
+        int ok1 = -1
+        int ok2 = -1
+
+        assert(carHandle)
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 0 {position} 0 {invertX} false store_to x1 y1 z1
+        then
+            ok1 = 1
+        else
+            ok1 = 0
+        end
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 0 {position} 0 {invertX} true store_to x2 y2 z2
+        then
+            ok2 = 1
+        else
+            ok2 = 0
+        end
+        assert_eq(ok1, 1)
+        assert_eq(ok2, 1)
+        negX = x1
+        negX *= -1.0
+        assert_float_near(x2, negX, 0.001)
+        assert_float_near(y2, y1, 0.001)
+        assert_float_near(z2, z1, 0.001)
+    end
+
+    function test_invalid_dummy(carHandle: int)
+        float x = -666.0
+        float y = -666.0
+        float z = -666.0
+        int ok = -1
+
+        assert(carHandle)
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 15 {position} 0 {invertX} false store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 0)
+        assert_rangef(x, -0.001, 0.001)
+        assert_rangef(y, -0.001, 0.001)
+        assert_rangef(z, -0.001, 0.001)
+
+        if
+            get_vehicle_dummy_posn carHandle {dummyElement} 999 {position} 0 {invertX} false store_to x y z
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 0)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end
+
+function assert_float_near(actual: float, expected: float, tolerance: float)
+    float minValue = 0.0
+    float maxValue = 0.0
+    minValue = expected
+    minValue -= tolerance
+    maxValue = expected
+    maxValue += tolerance
+    assert_rangef(actual, minValue, maxValue)
+end

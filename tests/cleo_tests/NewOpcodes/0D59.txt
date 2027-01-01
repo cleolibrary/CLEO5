@@ -1,0 +1,29 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D59'
+test("0D59 (get_current_weather)", tests)
+terminate_this_custom_script
+
+function tests
+
+    it("should return a valid weather type", test_weather)
+    it("should overwrite the sentinel output", test_sentinel)
+    return
+
+
+    function test_weather
+        int weatherType = -1
+
+        weatherType = get_current_weather
+        assert_range(weatherType, 0, 22)
+    end
+
+    function test_sentinel
+        int weatherType = 0x666
+
+        weatherType = get_current_weather
+        assert_neq(weatherType, 0x666)
+    end
+end

@@ -1,0 +1,50 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D64'
+test("0D64 (load_texture_from_png_file)", tests)
+terminate_this_custom_script
+
+const PNG_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.png"
+
+function tests
+    it("should load a PNG image", test_load)
+    it("should create a new texture on every call", test_new_each_time)
+    it("should fail for a missing or empty path", test_missing)
+    return
+
+    function test_load
+        int tex = 0x666
+        tex = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(tex)
+        clean_loaded_texture {self} tex
+    end
+
+    function test_new_each_time
+        int tex1 = 0x666
+        int tex2 = 0x666
+        tex1 = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        tex2 = load_texture_from_png_file {png} PNG_PATH
+        assert_result_true()
+        assert_ptr(tex1)
+        assert_ptr(tex2)
+        assert_neq(tex1, tex2)
+        clean_loaded_texture {self} tex1
+        clean_loaded_texture {self} tex2
+    end
+
+    function test_missing
+        int tex = 0x666
+        tex = load_texture_from_png_file {png} "cleo\cleo_tests\NewOpcodes\fixtures\no_png_nd.png"
+        assert_result_false()
+        assert_eq(tex, 0)
+
+        tex = 0x666
+        tex = load_texture_from_png_file {png} ""
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+end

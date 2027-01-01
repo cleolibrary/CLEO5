@@ -1,0 +1,67 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D5C'
+test("0D5C (get_car_light_damage_status)", tests)
+terminate_this_custom_script
+
+const MODEL_TAXI = 420
+
+function tests
+    int carHandle = -1
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should report every light of a fresh car as undamaged", test_intact)
+    it("should report a non-zero stage once a light is broken", test_broken)
+    return
+
+    :setup
+        carHandle = SpawnCar(MODEL_TAXI)
+    return
+
+    :cleanup
+        if
+            does_vehicle_exist {handle} carHandle
+        then
+            delete_car carHandle
+        end
+        carHandle = -1
+    return
+
+    function test_intact(carHandle: int)
+        int lightIndex = 0
+        int damageState = -1
+
+        assert(carHandle)
+        while lightIndex < 4
+            damageState = get_car_light_damage_status carHandle {light} lightIndex
+            assert_eq(damageState, 0)
+            lightIndex += 1
+        end
+    end
+
+    function test_broken(carHandle: int)
+        int damageState = -1
+
+        assert(carHandle)
+        set_car_light_damage_status carHandle {light} 0 {damageState} true
+        damageState = get_car_light_damage_status carHandle {light} 0
+        assert_range(damageState, 1, 3)
+    end
+end
+
+function SpawnCar(modelIdx: int): int
+    float x = 0.0
+    float y = 0.0
+    float z = -1.0
+    x = generate_random_float_in_range {min} -5.0 {max} 5.0
+    y = generate_random_float_in_range {min} 4.0 {max} 6.0
+    x, y, z = get_offset_from_char_in_world_coords $scplayer {offset} x y z
+    request_model {modelId} modelIdx
+    load_all_models_now
+    int carHandle = create_car {modelId} modelIdx {pos} x y z
+    mark_model_as_no_longer_needed modelIdx
+    return carHandle
+end

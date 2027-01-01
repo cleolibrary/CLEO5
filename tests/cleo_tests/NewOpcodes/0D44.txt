@@ -1,0 +1,63 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D44'
+test("0D44 (find_texture_in_txd_with_name)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should find a texture by name in a loaded txd", test_found)
+    it("should fail for a missing texture name", test_missing_texture)
+    it("should fail for an unknown dictionary name", test_missing_dictionary)
+    it("should fail for empty arguments", test_empty)
+    it("should match the texture name case-insensitively", test_case_sensitive)
+    return
+
+    function test_found
+        int tex = 0x666
+        load_txd {txd} "nd_find_name_txd" {path} "MODELS\hud.txd"
+        assert_result_true()
+        tex = find_texture_in_txd_with_name {texture} "radardisc" {dictionary} "nd_find_name_txd"
+        assert_result_true()
+        assert_ptr(tex)
+    end
+
+    function test_missing_texture
+        int tex = 0x666
+        load_txd {txd} "nd_find_name_txd2" {path} "MODELS\hud.txd"
+        assert_result_true()
+        tex = find_texture_in_txd_with_name {texture} "no_such_texture_nd" {dictionary} "nd_find_name_txd2"
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+
+    function test_missing_dictionary
+        int tex = 0x666
+        tex = find_texture_in_txd_with_name {texture} "radardisc" {dictionary} "nd_no_such_txd_abc"
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+
+    function test_case_sensitive
+        int tex = 0x666
+        load_txd {txd} "nd_find_name_txd4" {path} "MODELS\hud.txd"
+        assert_result_true()
+        tex = find_texture_in_txd_with_name {texture} "RADARDISC" {dictionary} "nd_find_name_txd4"
+        assert_result_true()
+        assert_ptr(tex)
+    end
+
+    function test_empty
+        int tex = 0x666
+        load_txd {txd} "nd_find_name_txd3" {path} "MODELS\hud.txd"
+        assert_result_true()
+        tex = find_texture_in_txd_with_name {texture} "" {dictionary} "nd_find_name_txd3"
+        assert_result_false()
+        assert_eq(tex, 0)
+        tex = 0x666
+        tex = find_texture_in_txd_with_name {texture} "radardisc" {dictionary} ""
+        assert_result_false()
+        assert_eq(tex, 0)
+    end
+end

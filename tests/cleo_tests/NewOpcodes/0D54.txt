@@ -1,0 +1,149 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D54'
+test("0D54 (draw_temporary_corona_ex)", tests)
+terminate_this_custom_script
+
+const ADDR_CORONAS = 0xC3E058
+const ADDR_CORONA_TEX_ARRAY = 0xC3E000
+const CORONA_STRIDE = 0x3C
+const MAX_CORONAS = 64
+
+function tests
+    it("should register a corona with the extended parameters", test_store)
+    it("should apply the reflection and obstacle flags", test_flags)
+    return
+
+    function test_store
+        float px = 0.0
+        float py = 0.0
+        float pz = 0.0
+        int index = -1
+        int base = 0
+        int offset = 0
+        int actualTexture = 0
+        int expectedTexture = read_corona_tex(9)
+
+        px, py, pz = get_offset_from_char_in_world_coords $scplayer {offset} 1.0 1.0 3.0
+        draw_temporary_corona_ex {texture} 9 {color} 1 2 3 4 {on_entity} 0 {at} px py pz {size} 2.25 {farClip} 300.0 {nearClip} 2.5 {flare} 1 {enableReflection} false {checkObstacles} false {flashWhileFading} false {fadeSpeed} 7.5 {onlyFromBelow} false
+        index = find_corona_by_id(10000)
+        assert_range(index, 0, 63)
+        base = ADDR_CORONAS
+        offset = index * CORONA_STRIDE
+        base += offset
+        expect_float_at(base, 0, px, 0.01)
+        expect_float_at(base, 4, py, 0.01)
+        expect_float_at(base, 8, pz, 0.01)
+        expect_u8_at(base, 0x2C, 1)
+        expect_u8_at(base, 0x2D, 2)
+        expect_u8_at(base, 0x2E, 3)
+        expect_u8_at(base, 0x2F, 4)
+        expect_float_at(base, 0x14, 2.25, 0.001)
+        expect_float_at(base, 0x1C, 300.0, 0.001)
+        expect_float_at(base, 0x20, 2.5, 0.001)
+        expect_float_at(base, 0x28, 7.5, 0.001)
+        expect_u8_at(base, 0x32, 1)
+        expect_u8_at(base, 0x33, 0)
+        actualTexture = read_u32_at(base, 0x10)
+        assert_eq(actualTexture, expectedTexture)
+    end
+
+    function test_flags
+        float px = 0.0
+        float py = 0.0
+        float pz = 0.0
+        int index = -1
+        int base = 0
+        int offset = 0
+        int byte34 = 0
+        int byte36 = 0
+        int bit = 0
+
+        px, py, pz = get_offset_from_char_in_world_coords $scplayer {offset} 2.0 2.0 3.0
+        draw_temporary_corona_ex {texture} 0 {color} 255 255 255 255 {on_entity} 0 {at} px py pz {size} 1.0 {farClip} 150.0 {nearClip} 1.5 {flare} 0 {enableReflection} true {checkObstacles} true {flashWhileFading} true {fadeSpeed} 15.0 {onlyFromBelow} true
+        index = find_corona_by_id(10000)
+        assert_range(index, 0, 63)
+        base = ADDR_CORONAS
+        offset = index * CORONA_STRIDE
+        base += offset
+        expect_u8_at(base, 0x33, 1)
+        byte34 = read_u8_at(base, 0x34)
+        bit = read_bit(byte34, 0)
+        assert_eq(bit, 1)
+        byte36 = read_u8_at(base, 0x36)
+        // NeonFade (longDistance) stays false
+        bit = read_bit(byte36, 0)
+        assert_eq(bit, 0)
+        // onlyFromBelow maps to the game's bOnlyFromBelow
+        bit = read_bit(byte36, 1)
+        assert_eq(bit, 1)
+    end
+end
+
+function find_corona_by_id(targetId: int): int
+    int i = 0
+    while i < MAX_CORONAS
+        int base = ADDR_CORONAS
+        int offset = i * CORONA_STRIDE
+        base += offset
+        int idValue = read_u32_at(base, 0xC)
+        if
+            idValue == targetId
+        then
+            return i
+        end
+        i += 1
+    end
+    return -1
+end
+
+function read_corona_tex(index: int): int
+    int addr = ADDR_CORONA_TEX_ARRAY
+    int offset = index * 4
+    addr += offset
+    int result = read_u32_at(addr, 0)
+    return result
+end
+
+function read_bit(value: int, bit: int): int
+    int divisor = 1
+    int i = 0
+    while i < bit
+        divisor *= 2
+        i += 1
+    end
+    int quotient = value / divisor
+    int half = quotient / 2
+    int twice = half * 2
+    int remainder = quotient - twice
+    return remainder
+end
+
+function expect_u8_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    assert_eq(value, expected)
+end
+
+function expect_float_at(base: int, byteOffset: int, expected: float, tolerance: float)
+    float value = 0.0
+    float minValue = 0.0
+    float maxValue = 0.0
+    read_memory_with_offset {address} base {offset} byteOffset {size} 4 store_to value
+    minValue = expected
+    minValue -= tolerance
+    maxValue = expected
+    maxValue += tolerance
+    assert_rangef(value, minValue, maxValue)
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
+end

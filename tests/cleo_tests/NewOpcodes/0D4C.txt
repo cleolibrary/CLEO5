@@ -1,0 +1,77 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4C'
+test("0D4C (string_len)", tests)
+terminate_this_custom_script
+
+function tests
+    int buf = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return 0 for an empty string", test_empty)
+    it("should return the length of a literal string", test_literal)
+    it("should return the length of a string variable", test_variable)
+    it("should return the length of a C string buffer", test_buffer)
+    it("should count longer strings", test_long)
+    it("should truncate strings longer than 99 bytes", test_truncate)
+    return
+
+    :setup
+        buf = allocate_memory {size} 100
+        write_memory {address} buf {size} 100 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} buf
+        buf = 0
+    return
+
+    function test_empty
+        int length = -1
+        length = string_len {string} ""
+        assert_eq(length, 0)
+    end
+
+    function test_literal
+        int length = -1
+        length = string_len {string} "image.png"
+        assert_eq(length, 9)
+    end
+
+    function test_variable
+        longstring value = "hello world"
+        int length = -1
+        length = string_len {string} value
+        assert_eq(length, 11)
+    end
+
+    function test_buffer(buf: int)
+        int length = -1
+        string_format buf = "CLEO"
+        length = -1
+        length = string_len {string} buf
+        assert_eq(length, 4)
+    end
+
+    function test_long
+        int length = -1
+        length = string_len {string} "01234567890123456789012345678901234567890123456789"
+        assert_eq(length, 50)
+    end
+
+    function test_truncate
+        int length = -1
+
+        // exactly 99 characters are kept
+        length = string_len {string} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678"
+        assert_eq(length, 99)
+
+        // 120 characters are truncated to the 100-byte internal buffer (99 chars + null)
+        length = -1
+        length = string_len {string} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+        assert_eq(length, 99)
+    end
+end

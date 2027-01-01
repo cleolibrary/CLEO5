@@ -1,0 +1,110 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D51'
+test("0D51 (draw_permanent_shadow)", tests)
+terminate_this_custom_script
+
+const ADDR_PERM_SHADOWS = 0xC4AC30
+const ADDR_SHADOW_PED_TEX = 0xC403E4
+const PERM_SHADOW_STRIDE = 0x38
+const MAX_PERM_SHADOWS = 48
+// 1234.5, 2345.5, 3456.5 as float bits
+const POS_X_BITS = 0x449A5000
+const POS_Y_BITS = 0x45129800
+const POS_Z_BITS = 0x45580800
+
+function tests
+
+    it("should add a permanent shadow entry with the expected parameters", test_store)
+    it("should store the requested duration", test_duration)
+    return
+
+
+    function test_store
+        int index = -1
+        int base = 0
+        int actualTexture = 0
+        int expectedTexture = read_u32_at(ADDR_SHADOW_PED_TEX, 0)
+
+        draw_permanent_shadow {type} 1 {pos} 1234.5 2345.5 3456.5 {width} 2.0 {height} 3.0 {rotation} 0.0 {distance} 50.0 {texture} 2 {intensity} 200 {RGB} 10 20 30 {time} 60000
+        index = find_perm_shadow(POS_X_BITS, POS_Y_BITS, POS_Z_BITS)
+        assert_range(index, 0, 47)
+
+        base = ADDR_PERM_SHADOWS
+        int offset = index * PERM_SHADOW_STRIDE
+        base += offset
+
+        expect_u16_at(base, 0x30, 200)
+        expect_u8_at(base, 0x32, 1)
+        expect_u8_at(base, 0x33, 10)
+        expect_u8_at(base, 0x34, 20)
+        expect_u8_at(base, 0x35, 30)
+        actualTexture = read_u32_at(base, 0x2C)
+        assert_eq(actualTexture, expectedTexture)
+    end
+
+    function test_duration
+        int index = -1
+        int base = 0
+        int duration = 0
+
+        draw_permanent_shadow {type} 1 {pos} 1234.5 2345.5 3456.5 {width} 2.0 {height} 3.0 {rotation} 0.0 {distance} 50.0 {texture} 2 {intensity} 200 {RGB} 10 20 30 {time} 60000
+        index = find_perm_shadow(POS_X_BITS, POS_Y_BITS, POS_Z_BITS)
+        assert_range(index, 0, 47)
+        base = ADDR_PERM_SHADOWS
+        int offset = index * PERM_SHADOW_STRIDE
+        base += offset
+        duration = read_u32_at(base, 0x28)
+        assert_eq(duration, 60000)
+    end
+end
+
+function find_perm_shadow(matchX: int, matchY: int, matchZ: int): int
+    int i = 0
+    while i < MAX_PERM_SHADOWS
+        int base = ADDR_PERM_SHADOWS
+        int offset = i * PERM_SHADOW_STRIDE
+        base += offset
+
+        int valueX = read_u32_at(base, 0)
+        int valueY = read_u32_at(base, 4)
+        int valueZ = read_u32_at(base, 8)
+        if
+            valueX == matchX
+        then
+            if
+                valueY == matchY
+            then
+                if
+                    valueZ == matchZ
+                then
+                    return i
+                end
+            end
+        end
+        i += 1
+    end
+    return -1
+end
+
+function expect_u8_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    assert_eq(value, expected)
+end
+
+function expect_u16_at(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 2
+    assert_eq(value, expected)
+end
+
+function read_u8_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 1
+    return value
+end
+
+function read_u32_at(base: int, byteOffset: int): int
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    return value
+end

@@ -1,0 +1,93 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4D'
+test("0D4D (string_cpy)", tests)
+terminate_this_custom_script
+
+function tests
+    int dst = 0
+    int src = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should copy a literal into a C string buffer", test_copy_literal)
+    it("should copy into a string variable", test_copy_variable)
+    it("should copy an empty string", test_copy_empty)
+    it("should copy from another buffer", test_copy_buffer)
+    it("should copy from a string variable", test_copy_from_variable)
+    it("should cap a buffer copy at 100 bytes and leave the rest untouched", test_cap)
+    return
+
+    :setup
+        dst = allocate_memory {size} 128
+        src = allocate_memory {size} 128
+        write_memory {address} dst {size} 128 {value} 0xAA {vp} false
+        write_memory {address} src {size} 128 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} dst
+        free_memory {address} src
+        dst = 0
+        src = 0
+    return
+
+    function test_copy_literal(dst: int)
+        string_cpy {source} "abc" {destination} dst
+        // "abc\0" then the untouched 0xAA tail
+        expect_dword(dst, 0, 0x00636261)
+        expect_dword(dst, 4, 0xAAAAAAAA)
+    end
+
+    function test_copy_variable
+        longstring value = "initial"
+        string_cpy {source} "hello" {destination} value
+        assert_eqs(value, "hello")
+
+        string_cpy {source} "" {destination} value
+        assert_eqs(value, "")
+    end
+
+    function test_copy_empty(dst: int)
+        string_cpy {source} "" {destination} dst
+        expect_dword(dst, 0, 0xAAAAAA00)
+        expect_dword(dst, 4, 0xAAAAAAAA)
+    end
+
+    function test_copy_buffer(dst: int, src: int)
+        string_format src = "hello"
+        string_cpy {source} src {destination} dst
+        // "hello\0" then the untouched tail
+        expect_dword(dst, 0, 0x6C6C6568)
+        expect_dword(dst, 4, 0xAAAA006F)
+        // source buffer must stay untouched
+        expect_dword(src, 0, 0x6C6C6568)
+        expect_dword(src, 4, 0x0000006F)
+    end
+
+    function test_copy_from_variable(dst: int)
+        longstring varSource = "world"
+
+        string_cpy {source} varSource {destination} dst
+        // "world\0" then the untouched 0xAA tail
+        expect_dword(dst, 0, 0x6C726F77)
+        expect_dword(dst, 4, 0xAAAA0064)
+    end
+
+    function test_cap(dst: int)
+        string_cpy {source} "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789" {destination} dst
+        // first 99 characters copied, then a null at offset 99; bytes after the 100-byte cap are untouched
+        expect_dword(dst, 0, 0x33323130)
+        expect_dword(dst, 4, 0x37363534)
+        expect_dword(dst, 96, 0x00383736)
+        expect_dword(dst, 100, 0xAAAAAAAA)
+        expect_dword(dst, 124, 0xAAAAAAAA)
+    end
+end
+
+function expect_dword(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    assert_eq(value, expected)
+end

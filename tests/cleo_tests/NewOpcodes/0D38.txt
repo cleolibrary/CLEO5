@@ -1,0 +1,63 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D38'
+test("0D38 (get_struct_param)", tests)
+terminate_this_custom_script
+
+function tests
+    int base = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should read a 4-byte value at the element index", test_read)
+    it("should read neighbouring elements independently", test_neighbours)
+    it("should read negative values", test_negative)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        base = allocate_memory {size} 32
+        write_memory {address} base {size} 32 {value} 0xAA {vp} false
+    return
+
+    :cleanup
+        free_memory {address} base
+        base = 0
+    return
+
+    function test_read(base: int)
+        int value = -1
+        set_struct_param {address} base {index} 0 {value} 0x12345678
+        value = get_struct_param {address} base {index} 0
+        assert_eq(value, 0x12345678)
+    end
+
+    function test_neighbours(base: int)
+        int value = -1
+        set_struct_param {address} base {index} 1 {value} 0x01020304
+        set_struct_param {address} base {index} 2 {value} 0x05060708
+
+        value = get_struct_param {address} base {index} 1
+        assert_eq(value, 0x01020304)
+        value = get_struct_param {address} base {index} 2
+        assert_eq(value, 0x05060708)
+        value = get_struct_param {address} base {index} 0
+        assert_eq(value, 0xAAAAAAAA)
+        value = get_struct_param {address} base {index} 7
+        assert_eq(value, 0xAAAAAAAA)
+    end
+
+    function test_negative(base: int)
+        int value = 0
+        set_struct_param {address} base {index} 3 {value} -5
+        value = get_struct_param {address} base {index} 3
+        assert_eq(value, -5)
+    end
+
+    function test_invalid_pointer
+        int value = -1
+        value = get_struct_param {address} 0 {index} 0
+    end
+end

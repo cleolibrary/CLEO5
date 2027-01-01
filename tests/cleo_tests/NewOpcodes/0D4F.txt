@@ -1,0 +1,86 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D4F'
+test("0D4F (set_struct_field)", tests)
+terminate_this_custom_script
+
+function tests
+    int base = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should write 4 bytes at a byte offset", test_write_dword)
+    it("should write 2 bytes and 1 byte without touching neighbours", test_write_small)
+    it("should overwrite part of an existing value", test_overwrite_part)
+    it("should write a C string", test_write_string)
+    it("should write negative values", test_write_negative)
+    it("should ignore the size argument when writing a string", test_string_size_ignored)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        base = allocate_memory {size} 64
+        write_memory {address} base {size} 64 {value} 0xAA {vp} false
+    return
+
+    :cleanup
+        free_memory {address} base
+        base = 0
+    return
+
+    function test_write_dword(base: int)
+        set_struct_field {struct} base {offset} 0 {size} 4 {value} 0x11223344
+        expect_dword(base, 0, 0x11223344)
+        expect_dword(base, 4, 0xAAAAAAAA)
+    end
+
+    function test_write_small(base: int)
+        set_struct_field {struct} base {offset} 4 {size} 2 {value} 0x5566
+        expect_dword(base, 4, 0xAAAA5566)
+
+        set_struct_field {struct} base {offset} 8 {size} 1 {value} 0x77
+        expect_dword(base, 8, 0xAAAAAA77)
+        expect_dword(base, 12, 0xAAAAAAAA)
+    end
+
+    function test_overwrite_part(base: int)
+        set_struct_field {struct} base {offset} 0 {size} 4 {value} 0x11223344
+        set_struct_field {struct} base {offset} 1 {size} 1 {value} 0xFF
+        // bytes were 44 33 22 11 -> now 44 FF 22 11
+        expect_dword(base, 0, 0x1122FF44)
+    end
+
+    function test_write_string(base: int)
+        set_struct_field {struct} base {offset} 16 {size} 32 {value} "hello"
+        // "hello\0" then untouched 0xAA
+        expect_dword(base, 16, 0x6C6C6568)
+        expect_dword(base, 20, 0xAAAA006F)
+        expect_dword(base, 24, 0xAAAAAAAA)
+    end
+
+    function test_write_negative(base: int)
+        set_struct_field {struct} base {offset} 32 {size} 4 {value} -1
+        expect_dword(base, 32, 0xFFFFFFFF)
+        set_struct_field {struct} base {offset} 36 {size} 2 {value} -2
+        // -2 = 0xFFFFFFFE -> two bytes FE FF
+        expect_dword(base, 36, 0xAAAAFFFE)
+    end
+
+    function test_string_size_ignored(base: int)
+        set_struct_field {struct} base {offset} 16 {size} 1 {value} "hello"
+        expect_dword(base, 16, 0x6C6C6568)
+        expect_dword(base, 20, 0xAAAA006F)
+        expect_dword(base, 24, 0xAAAAAAAA)
+    end
+
+    function test_invalid_pointer
+        set_struct_field {struct} 0 {offset} 0 {size} 4 {value} 1
+    end
+end
+
+function expect_dword(base: int, byteOffset: int, expected: int)
+    int value = read_memory_with_offset {address} base {offset} byteOffset {size} 4
+    assert_eq(value, expected)
+end

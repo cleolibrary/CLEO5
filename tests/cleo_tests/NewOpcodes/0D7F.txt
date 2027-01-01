@@ -1,0 +1,108 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D7F'
+test("0D7F (draw_2d_sprite_with_gradient)", tests)
+terminate_this_custom_script
+
+const PNG_PATH = "cleo\cleo_tests\NewOpcodes\fixtures\test.png"
+
+function tests
+    int texPtr = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should accept a valid gradient sprite", test_valid)
+    it("should accept the 200th sprite of a frame", test_bounds)
+    it("should reject sprites when the per-frame queue is full", test_queue_full)
+    it("should reset the queue on the next frame", test_next_frame)
+    return
+
+    :setup
+        texPtr = load_texture_from_png_file {png} PNG_PATH
+    return
+
+    :cleanup
+        if texPtr <> 0
+        then
+            clean_loaded_texture {self} texPtr
+        end
+        texPtr = 0
+    return
+
+    function test_valid(texPtr: int)
+        int ok = -1
+
+        assert_ptr(texPtr)
+        if
+            draw_2d_sprite_with_gradient texPtr {cornerA} 100.0 100.0 {cornerB} 300.0 300.0 {colors} 255 0 0 255  0 255 0 255  0 0 255 255  255 255 0 128 {angle} 45.0
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+
+    function test_bounds(texPtr: int)
+        int accepted = 0
+        int i = 0
+
+        assert_ptr(texPtr)
+        while i < 200
+            if
+                draw_2d_sprite_with_gradient texPtr {cornerA} 10.0 10.0 {cornerB} 20.0 20.0 {colors} 255 255 255 255  255 255 255 255  255 255 255 255  255 255 255 255 {angle} 0.0
+            then
+                accepted += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 200)
+    end
+
+    function test_queue_full(texPtr: int)
+        int accepted = 0
+        int rejected = 0
+        int i = 0
+
+        assert_ptr(texPtr)
+        while i < 201
+            if
+                draw_2d_sprite_with_gradient texPtr {cornerA} 10.0 10.0 {cornerB} 20.0 20.0 {colors} 10 20 30 40  50 60 70 80  90 100 110 120  130 140 150 160 {angle} 0.0
+            then
+                accepted += 1
+            else
+                rejected += 1
+            end
+            i += 1
+        end
+        assert_eq(accepted, 200)
+        assert_eq(rejected, 1)
+    end
+
+    function test_next_frame(texPtr: int)
+        int ok = -1
+
+        assert_ptr(texPtr)
+        if
+            draw_2d_sprite_with_gradient texPtr {cornerA} 20.0 30.0 {cornerB} 40.0 50.0 {colors} 255 255 255 255  255 255 255 255  255 255 255 255  255 255 255 255 {angle} 0.0
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+
+        wait 0
+        ok = -1
+        if
+            draw_2d_sprite_with_gradient texPtr {cornerA} 20.0 30.0 {cornerB} 40.0 50.0 {colors} 255 255 255 255  255 255 255 255  255 255 255 255  255 255 255 255 {angle} 0.0
+        then
+            ok = 1
+        else
+            ok = 0
+        end
+        assert_eq(ok, 1)
+    end
+end

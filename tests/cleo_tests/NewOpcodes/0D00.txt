@@ -1,0 +1,129 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D00'
+test("0D00 (multiply_matrices)", tests)
+terminate_this_custom_script
+
+function tests
+    it("should keep a matrix unchanged when multiplied by identity", test_identity)
+    it("should compose rotations and translations as A * B", test_compose)
+    it("should work on internal slots and raw destination pointers", test_slots_pointers)
+    xit("should reject an invalid destination (disabled: crashes current plugin)", test_invalid_destination)
+    return
+
+    function test_identity
+        int res = 3
+
+        // slot 1: rotation Z 90; slot 2: identity
+        initialise_matrix {matrix} 1 {rightX} 0.0 {rightY} 1.0 {rightZ} 0.0 {rightFlags} 0 {upX} -1.0 {upY} 0.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 0.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+        initialise_matrix {matrix} 2 {rightX} 1.0 {rightY} 0.0 {rightZ} 0.0 {rightFlags} 0 {upX} 0.0 {upY} 1.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 0.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+
+        res = multiply_matrices {matrixA} 1 {matrixB} 2
+        assert_eq(res, 3) // output variable keeps the destination slot
+
+        int buf = allocate_memory {size} 64
+        copy_matrix {destination} buf {source} 3
+        expect_float_near(buf, 0, 0.0, 0.001)  // right.x
+        expect_float_near(buf, 4, 1.0, 0.001)  // right.y
+        expect_float_near(buf, 8, 0.0, 0.001)  // right.z
+        expect_float_near(buf, 16, -1.0, 0.001) // up.x
+        expect_float_near(buf, 20, 0.0, 0.001)  // up.y
+        expect_float_near(buf, 24, 0.0, 0.001)  // up.z
+        expect_float_near(buf, 32, 0.0, 0.001)  // at.x
+        expect_float_near(buf, 36, 0.0, 0.001)  // at.y
+        expect_float_near(buf, 40, 1.0, 0.001)  // at.z
+        expect_float_near(buf, 48, 0.0, 0.001)  // pos.x
+        expect_float_near(buf, 52, 0.0, 0.001)  // pos.y
+        expect_float_near(buf, 56, 0.0, 0.001)  // pos.z
+        free_memory {address} buf
+    end
+
+    function test_compose
+        int res = 3
+        float x = 0.0
+        float y = 0.0
+        float z = 0.0
+        int buf = 0
+
+        // A: rotation Z 90 at the origin
+        initialise_matrix {matrix} 1 {rightX} 0.0 {rightY} 1.0 {rightZ} 0.0 {rightFlags} 0 {upX} -1.0 {upY} 0.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 0.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+        // B: translation (10, 0, 0)
+        initialise_matrix {matrix} 2 {rightX} 1.0 {rightY} 0.0 {rightZ} 0.0 {rightFlags} 0 {upX} 0.0 {upY} 1.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 10.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+
+        res = multiply_matrices {matrixA} 1 {matrixB} 2
+
+        // local point (1, 0, 0) through rotation then translation -> (10, 1, 0)
+        x, y, z = get_offset_from_matrix_in_world_coords {self} 3 {x} 1.0 {y} 0.0 {z} 0.0
+        assert_rangef(x, 9.999, 10.001)
+        assert_rangef(y, 0.999, 1.001)
+        assert_rangef(z, -0.001, 0.001)
+
+        // translation then rotation would give (0, 11, 0), so also check the position
+        buf = allocate_memory {size} 64
+        copy_matrix {destination} buf {source} 3
+        expect_float_near(buf, 48, 10.0, 0.001) // pos.x
+        expect_float_near(buf, 52, 0.0, 0.001)  // pos.y
+        expect_float_near(buf, 56, 0.0, 0.001)  // pos.z
+        free_memory {address} buf
+    end
+
+    function test_slots_pointers
+        int res = 0
+        int base = allocate_memory {size} 192
+        int m1 = base
+        int m2 = base + 64
+        int dest = base + 128
+
+        initialise_matrix {matrix} m1 {rightX} 0.0 {rightY} 1.0 {rightZ} 0.0 {rightFlags} 0 {upX} -1.0 {upY} 0.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 0.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+        initialise_matrix {matrix} m2 {rightX} 1.0 {rightY} 0.0 {rightZ} 0.0 {rightFlags} 0 {upX} 0.0 {upY} 1.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 5.0 {posY} 6.0 {posZ} 7.0 {posFlags} 0
+        // sentinel destination
+        set_identity(dest)
+
+        res = dest
+        res = multiply_matrices {matrixA} m1 {matrixB} m2
+        assert_eq(res, dest)
+
+        expect_float_near(dest, 0, 0.0, 0.001)
+        expect_float_near(dest, 4, 1.0, 0.001)
+        expect_float_near(dest, 8, 0.0, 0.001)
+        expect_float_near(dest, 16, -1.0, 0.001)
+        expect_float_near(dest, 20, 0.0, 0.001)
+        expect_float_near(dest, 24, 0.0, 0.001)
+        expect_float_near(dest, 32, 0.0, 0.001)
+        expect_float_near(dest, 36, 0.0, 0.001)
+        expect_float_near(dest, 40, 1.0, 0.001)
+        expect_float_near(dest, 48, 5.0, 0.001)
+        expect_float_near(dest, 52, 6.0, 0.001)
+        expect_float_near(dest, 56, 7.0, 0.001)
+
+        // inputs must be unchanged
+        expect_float_near(m1, 4, 1.0, 0.001)
+        expect_float_near(m1, 48, 0.0, 0.001)
+        expect_float_near(m2, 48, 5.0, 0.001)
+
+        free_memory {address} base
+    end
+
+    function test_invalid_destination
+        int res = 0
+        res = multiply_matrices {matrixA} 1 {matrixB} 2
+    end
+end
+
+function set_identity(base: int)
+    initialise_matrix {matrix} base {rightX} 1.0 {rightY} 0.0 {rightZ} 0.0 {rightFlags} 0 {upX} 0.0 {upY} 1.0 {upZ} 0.0 {upFlags} 0 {atX} 0.0 {atY} 0.0 {atZ} 1.0 {atFlags} 0 {posX} 0.0 {posY} 0.0 {posZ} 0.0 {posFlags} 0
+end
+
+function expect_float_near(base: int, byteOffset: int, expected: float, tolerance: float)
+    float value = 0.0
+    float minValue = 0.0
+    float maxValue = 0.0
+    read_memory_with_offset {address} base {offset} byteOffset {size} 4 store_to value
+    minValue = expected
+    minValue -= tolerance
+    maxValue = expected
+    maxValue += tolerance
+    assert_rangef(value, minValue, maxValue)
+end

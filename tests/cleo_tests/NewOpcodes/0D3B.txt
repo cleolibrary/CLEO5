@@ -1,0 +1,67 @@
+{$CLEO .s}
+{$USE NewOpcodes}
+{$INCLUDE_ONCE ../cleo_tester.inc}
+
+script_name '0D3B'
+test("0D3B (get_col_data_normal_vector)", tests)
+terminate_this_custom_script
+
+function tests
+    int col = 0
+    before_each(@setup)
+    after_each(@cleanup)
+
+    it("should return the normal vector stored in the colpoint", test_normal)
+    it("should return negative and fractional components", test_fractional)
+    xit("should reject an invalid pointer (disabled: crashes current plugin)", test_invalid_pointer)
+    return
+
+    :setup
+        col = allocate_memory {size} 44
+        write_memory {address} col {size} 44 {value} 0 {vp} false
+    return
+
+    :cleanup
+        free_memory {address} col
+        col = 0
+    return
+
+    function test_normal(col: int)
+        float x = -1.0
+        float y = -1.0
+        float z = -1.0
+
+        write_float(col, 0x10, 0.0)
+        write_float(col, 0x14, 1.0)
+        write_float(col, 0x18, 0.0)
+        x, y, z = get_col_data_normal_vector {colPoint} col
+        assert_rangef(x, -0.001, 0.001)
+        assert_rangef(y, 0.999, 1.001)
+        assert_rangef(z, -0.001, 0.001)
+    end
+
+    function test_fractional(col: int)
+        float x = 0.0
+        float y = 0.0
+        float z = 0.0
+
+        write_float(col, 0x10, -0.6)
+        write_float(col, 0x14, 0.8)
+        write_float(col, 0x18, -0.25)
+        x, y, z = get_col_data_normal_vector {colPoint} col
+        assert_rangef(x, -0.601, -0.599)
+        assert_rangef(y, 0.799, 0.801)
+        assert_rangef(z, -0.251, -0.249)
+    end
+
+    function test_invalid_pointer
+        float x = 0.0
+        float y = 0.0
+        float z = 0.0
+        x, y, z = get_col_data_normal_vector {colPoint} 0
+    end
+end
+
+function write_float(base: int, byteOffset: int, value: float)
+    write_memory_with_offset {address} base {offset} byteOffset {size} 4 {value} value
+end
